@@ -1,0 +1,411 @@
+{
+	"name": "nexora",
+	"displayName": "Nexora",
+	"description": "An AI coding agent in VS Code, powered by your team's Nexora model server.",
+	"version": "0.1.8",
+	"publisher": "nexora",
+	"license": "MIT",
+	"icon": "media/icon.png",
+	"private": true,
+	"repository": {
+		"type": "git",
+		"url": "https://github.com/xavierhouston/broken-arrow.git"
+	},
+	"engines": {
+		"vscode": "^1.95.0"
+	},
+	"categories": [
+		"AI",
+		"Chat",
+		"Programming Languages"
+	],
+	"main": "./dist/extension.js",
+	"activationEvents": [
+		"onStartupFinished",
+		"onWebviewPanel:nexora.chatTab",
+		"onUri"
+	],
+	"contributes": {
+		"viewsContainers": {
+			"activitybar": [
+				{
+					"id": "nexora",
+					"title": "Nexora: Sessions",
+					"icon": "media/logo-mono.svg"
+				}
+			]
+		},
+		"views": {
+			"nexora": [
+				{
+					"type": "webview",
+					"id": "nexora.sessions",
+					"name": "Sessions"
+				}
+			]
+		},
+		"commands": [
+			{
+				"command": "nexora.connect",
+				"title": "Connect to Server…",
+				"category": "Nexora",
+				"icon": "$(plug)"
+			},
+			{
+				"command": "nexora.checkForUpdates",
+				"title": "Check for Updates…",
+				"category": "Nexora"
+			},
+			{
+				"command": "nexora.signIn",
+				"title": "Sign In",
+				"category": "Nexora",
+				"icon": "$(account)"
+			},
+			{
+				"command": "nexora.enterSignInCode",
+				"title": "Enter Sign-In Code",
+				"category": "Nexora"
+			},
+			{
+				"command": "nexora.signOut",
+				"title": "Sign Out",
+				"category": "Nexora"
+			},
+			{
+				"command": "nexora.upgradePlan",
+				"title": "Upgrade Plan…",
+				"category": "Nexora"
+			},
+			{
+				"command": "nexora.manageAccount",
+				"title": "Manage Account",
+				"category": "Nexora"
+			},
+			{
+				"command": "nexora.openAdminConsole",
+				"title": "Open Admin Console",
+				"category": "Nexora"
+			},
+			{
+				"command": "nexora.setExpertOffload",
+				"title": "Set GPU Expert Offload…",
+				"category": "Nexora"
+			},
+			{
+				"command": "nexora.openMemory",
+				"title": "Open Memory",
+				"category": "Nexora",
+				"icon": "$(book)"
+			},
+			{
+				"command": "nexora.toggleAutoCompact",
+				"title": "Turn Auto-Compact On or Off",
+				"category": "Nexora"
+			},
+			{
+				"command": "nexora.revealSessions",
+				"title": "Reveal Saved Sessions Folder",
+				"category": "Nexora"
+			},
+			{
+				"command": "nexora.openInNewTab",
+				"title": "New Session in Tab",
+				"shortTitle": "New Session",
+				"category": "Nexora",
+				"icon": {
+					"light": "media/logo-color.svg",
+					"dark": "media/logo-color.svg"
+				}
+			},
+			{
+				"command": "nexora.newChat",
+				"title": "New Chat in This Tab",
+				"category": "Nexora",
+				"icon": "$(add)"
+			},
+			{
+				"command": "nexora.history",
+				"title": "Past Conversations",
+				"category": "Nexora",
+				"icon": "$(history)"
+			},
+			{
+				"command": "nexora.focus",
+				"title": "Open Chat",
+				"category": "Nexora"
+			},
+			{
+				"command": "nexora.addSelection",
+				"title": "Add Selection to Chat",
+				"category": "Nexora"
+			},
+			{
+				"command": "nexora.stop",
+				"title": "Stop",
+				"category": "Nexora"
+			},
+			{
+				"command": "nexora.showServerStatus",
+				"title": "Show Server Status",
+				"category": "Nexora"
+			},
+			{
+				"command": "nexora.refreshUsage",
+				"title": "Refresh",
+				"category": "Nexora",
+				"icon": "$(refresh)"
+			},
+			{
+				"command": "nexora.session.open",
+				"title": "Open",
+				"category": "Nexora"
+			},
+			{
+				"command": "nexora.session.rename",
+				"title": "Rename…",
+				"category": "Nexora"
+			},
+			{
+				"command": "nexora.session.ungroup",
+				"title": "Remove from Group",
+				"category": "Nexora"
+			},
+			{
+				"command": "nexora.session.delete",
+				"title": "Delete…",
+				"category": "Nexora"
+			}
+		],
+		"menus": {
+			"view/title": [
+				{
+					"command": "nexora.connect",
+					"when": "view == nexora.sessions",
+					"group": "navigation@1"
+				},
+				{
+					"command": "nexora.refreshUsage",
+					"when": "view == nexora.sessions",
+					"group": "navigation"
+				}
+			],
+			"editor/title": [
+				{
+					"command": "nexora.openInNewTab",
+					"group": "navigation@100"
+				},
+				{
+					"command": "nexora.history",
+					"when": "activeWebviewPanelId == 'nexora.chatTab'",
+					"group": "navigation@101"
+				}
+			],
+			"editor/context": [
+				{
+					"command": "nexora.addSelection",
+					"when": "editorHasSelection",
+					"group": "nexora@1"
+				}
+			],
+			"webview/context": [
+				{
+					"command": "nexora.session.open",
+					"when": "webviewId == 'nexora.sessions' && webviewSection == 'session'",
+					"group": "1_open@1"
+				},
+				{
+					"command": "nexora.session.rename",
+					"when": "webviewId == 'nexora.sessions' && webviewSection == 'session'",
+					"group": "2_edit@1"
+				},
+				{
+					"command": "nexora.session.ungroup",
+					"when": "webviewId == 'nexora.sessions' && webviewSection == 'session' && sessionInGroup",
+					"group": "2_edit@2"
+				},
+				{
+					"command": "nexora.session.delete",
+					"when": "webviewId == 'nexora.sessions' && webviewSection == 'session'",
+					"group": "3_delete@1"
+				}
+			],
+			"commandPalette": [
+				{
+					"command": "nexora.session.open",
+					"when": "false"
+				},
+				{
+					"command": "nexora.session.rename",
+					"when": "false"
+				},
+				{
+					"command": "nexora.session.ungroup",
+					"when": "false"
+				},
+				{
+					"command": "nexora.session.delete",
+					"when": "false"
+				},
+				{
+					"command": "nexora.refreshUsage",
+					"when": "false"
+				}
+			]
+		},
+		"keybindings": [
+			{
+				"command": "nexora.focus",
+				"key": "ctrl+alt+a",
+				"mac": "cmd+alt+a"
+			},
+			{
+				"command": "nexora.signIn",
+				"title": "Sign In",
+				"category": "Nexora",
+				"icon": "$(account)"
+			},
+			{
+				"command": "nexora.enterSignInCode",
+				"title": "Enter Sign-In Code",
+				"category": "Nexora"
+			},
+			{
+				"command": "nexora.signOut",
+				"title": "Sign Out",
+				"category": "Nexora"
+			},
+			{
+				"command": "nexora.upgradePlan",
+				"title": "Upgrade Plan…",
+				"category": "Nexora"
+			},
+			{
+				"command": "nexora.manageAccount",
+				"title": "Manage Account",
+				"category": "Nexora"
+			},
+			{
+				"command": "nexora.openAdminConsole",
+				"title": "Open Admin Console",
+				"category": "Nexora"
+			},
+			{
+				"command": "nexora.openInNewTab",
+				"key": "ctrl+alt+shift+a",
+				"mac": "cmd+alt+shift+a"
+			},
+			{
+				"command": "nexora.addSelection",
+				"key": "ctrl+alt+k",
+				"mac": "cmd+alt+k",
+				"when": "editorTextFocus"
+			}
+		],
+		"configuration": {
+			"title": "Nexora",
+			"properties": {
+				"nexora.serverUrl": {
+					"type": "string",
+					"default": "http://127.0.0.1:8679",
+					"markdownDescription": "Address of the Nexora API server: `http://127.0.0.1:8679` for a server on this PC, or the address your administrator gives you. Set it with **Nexora: Connect to Server**, then **Nexora: Sign In**."
+				},
+				"nexora.apiKey": {
+					"type": "string",
+					"default": "",
+					"markdownDescription": "Deprecated: use **Nexora: Connect to Server**, which keeps the key in VS Code's secret storage. A key put here is moved there on start-up.",
+					"deprecationMessage": "Use \"Nexora: Connect to Server\" instead. The key is moved to secret storage."
+				},
+				"nexora.model": {
+					"type": "string",
+					"default": "",
+					"markdownDescription": "Model id to use. Empty means the server's default model."
+				},
+				"nexora.updates.autoCheck": {
+					"type": "boolean",
+					"default": true,
+					"markdownDescription": "Check the Nexora server for a newer version of this extension every half hour, and offer to install it when there is one, also while Nexora is working. Run **Nexora: Check for Updates…** to check yourself."
+				},
+				"nexora.updates.autoInstall": {
+					"type": "boolean",
+					"default": true,
+					"markdownDescription": "Install a newer version as soon as it is found, without asking first; then offer to reload the window to start it. When off, Nexora asks before it installs."
+				},
+				"nexora.promptSuggestions": {
+					"type": "boolean",
+					"default": true,
+					"markdownDescription": "After each reply, suggest a likely next message in the empty input box. Press `Tab` or `→` to take it, or `Enter` to send it. Each suggestion is one short extra request to the model."
+				},
+				"nexora.autoCompact": {
+					"type": "boolean",
+					"default": true,
+					"markdownDescription": "When a conversation nears the model's context window, have the model summarize it and continue from the summary, instead of only cutting the oldest messages. Run `/compact` to do it yourself at any time, optionally followed by what the summary should focus on. Switch this from the chat with `/auto-compact on` or `/auto-compact off`."
+				},
+				"nexora.temperature": {
+					"type": "number",
+					"default": 0.2,
+					"minimum": 0,
+					"maximum": 2
+				},
+				"nexora.maxSteps": {
+					"type": "number",
+					"default": 50,
+					"minimum": 1,
+					"markdownDescription": "Most model calls the agent makes for one message before it stops."
+				},
+				"nexora.autoApproveEdits": {
+					"type": "boolean",
+					"default": false,
+					"markdownDescription": "Apply file edits without asking first."
+				},
+				"nexora.autoApproveCommands": {
+					"type": "boolean",
+					"default": false,
+					"markdownDescription": "Run shell commands without asking first."
+				},
+				"nexora.memory.enabled": {
+					"type": "boolean",
+					"default": true,
+					"markdownDescription": "Let Nexora remember facts about you and this workspace between conversations: your preferences, corrections, decisions and useful links. Nexora saves them as Markdown files outside the workspace and reads them at the start of every conversation. Open them with **Nexora: Open Memory** or `/memory`."
+				},
+				"nexora.commandTimeoutSeconds": {
+					"type": "number",
+					"default": 120,
+					"minimum": 5
+				},
+				"nexora.usageLimits.fiveHourTokens": {
+					"type": "number",
+					"default": 0,
+					"minimum": 0,
+					"markdownDescription": "Optional budget of generated tokens per 5-hour window, shown as a bar under **Account & Usage** when you are not signed in to an account. When you are, your plan's limits are shown. 0 shows the count without a bar."
+				},
+				"nexora.usageLimits.weeklyTokens": {
+					"type": "number",
+					"default": 0,
+					"minimum": 0,
+					"markdownDescription": "Optional budget of generated tokens per 7-day window, shown as a bar under **Account & Usage** when you are not signed in to an account. 0 shows the count without a bar."
+				}
+			}
+		}
+	},
+	"scripts": {
+		"build": "node esbuild.mjs",
+		"watch": "node esbuild.mjs --watch",
+		"typecheck": "tsc -p . --noEmit && tsc -p webview --noEmit",
+		"test": "node --test \"test/*.test.ts\"",
+		"test:e2e": "node esbuild.mjs && node test/e2e/run.mjs",
+		"package": "node esbuild.mjs --production && vsce package --no-dependencies --allow-missing-repository -o nexora.vsix"
+	},
+	"dependencies": {
+		"dompurify": "^3.2.0",
+		"marked": "^15.0.0"
+	},
+	"devDependencies": {
+		"@types/node": "^22.0.0",
+		"@types/vscode": "~1.95.0",
+		"@vscode/test-electron": "^3.1.0",
+		"@vscode/vsce": "^3.2.0",
+		"esbuild": "^0.25.0",
+		"typescript": "^5.8.0"
+	}
+}

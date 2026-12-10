@@ -1,0 +1,7 @@
+.env
+api-server/data/
+ai-server/nexora.state.json
+ai-server/nexora.supervisor.json
+api-server/node_modules/
+api-server/public/app/
+ai-server/nexora-ai.log

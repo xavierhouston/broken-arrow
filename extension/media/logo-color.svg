@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <defs>
+    <linearGradient id="nexoraFrame" x1="4" y1="4" x2="20" y2="20" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#22d3ee"/><stop offset="0.55" stop-color="#6366f1"/><stop offset="1" stop-color="#a855f7"/></linearGradient>
+    <linearGradient id="nexoraOrbit" x1="2" y1="16" x2="22" y2="8" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#d946ef"/><stop offset="1" stop-color="#22d3ee"/></linearGradient>
+    <linearGradient id="nexoraStar" x1="17" y1="2" x2="22" y2="7" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#f0abfc"/><stop offset="1" stop-color="#a855f7"/></linearGradient>
+  </defs>
+  <rect x="6" y="6" width="12" height="12" rx="3.5" stroke="url(#nexoraFrame)" stroke-width="2" transform="rotate(-38 12 12)"/>
+  <path d="M10.2 10.4 8.6 12l1.6 1.6M13.8 10.4l1.6 1.6-1.6 1.6M12.5 9.8l-1 4.4" stroke="#8b5cf6" stroke-width="1.5"/>
+  <path d="M3.4 14.2c-2.6 2.6 2.2 4.2 9 2.4s11.4-6 8.8-8" stroke="url(#nexoraOrbit)" stroke-width="1.4"/>
+  <path d="M19.5 1.6l.75 2.15 2.15.75-2.15.75-.75 2.15-.75-2.15-2.15-.75 2.15-.75z" fill="url(#nexoraStar)"/>
+</svg>

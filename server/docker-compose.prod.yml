@@ -1,0 +1,76 @@
+# Nexora API server for production, on a Linux server. Start with:
+#   docker compose -f docker-compose.prod.yml up -d --build      (from this folder, with a .env next to it)
+#
+#   users' VS Code (Nexora extension) ──▶ api-server (Docker, :8679, accounts) ──▶ ai-server (same machine, native, GPU)
+#
+# The AI server runs natively on the same machine (see deploy/nexora-ai.service) and listens on 127.0.0.1 only.
+# The container shares the host's network so it can reach it there; nothing else can.
+# Put HTTPS in front of port 8679 (see README.md) before users connect over an untrusted network.
+#
+# On a Windows server, use docker-compose.yml instead, with NEXORA_API_BIND=0.0.0.0, NEXORA_PRODUCTION=1
+# and NEXORA_ADMIN_EMAILS in .env.
+name: nexora
+
+services:
+  # The accounts database, on 127.0.0.1:3306 of the server only (the API server shares the host's network).
+  mysql:
+    image: mysql:8.4
+    restart: always
+    environment:
+      MYSQL_DATABASE: ${NEXORA_MYSQL_DATABASE:-nexora}
+      MYSQL_USER: ${NEXORA_MYSQL_USER:-nexora}
+      MYSQL_PASSWORD: ${NEXORA_MYSQL_PASSWORD:?Set NEXORA_MYSQL_PASSWORD in .env}
+      MYSQL_ROOT_PASSWORD: ${NEXORA_MYSQL_ROOT_PASSWORD:?Set NEXORA_MYSQL_ROOT_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:${NEXORA_MYSQL_PORT:-3306}:3306"
+    volumes:
+      - nexora-mysql:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+
+  api-server:
+    build: ./api-server
+    image: nexora/api-server:latest
+    restart: always
+    depends_on:
+      mysql:
+        condition: service_healthy
+    network_mode: host
+    environment:
+      NEXORA_API_HOST: ${NEXORA_API_HOST:-0.0.0.0}
+      NEXORA_API_PORT: ${NEXORA_API_PORT:-8679}
+      NEXORA_AI_SERVER_URL: ${NEXORA_AI_SERVER_URL:-http://127.0.0.1:8680}
+      NEXORA_AI_SUPERVISOR_URL: ${NEXORA_AI_SUPERVISOR_URL:-http://127.0.0.1:8681}
+      NEXORA_AUTH: accounts
+      NEXORA_ADMIN_EMAILS: ${NEXORA_ADMIN_EMAILS:?Set NEXORA_ADMIN_EMAILS in .env to the administrators' emails}
+      NEXORA_API_KEYS: ${NEXORA_API_KEYS:-}
+      NEXORA_DEFAULT_ADMIN: ${NEXORA_DEFAULT_ADMIN-root}
+      NEXORA_DEFAULT_ADMIN_PASSWORD: ${NEXORA_DEFAULT_ADMIN_PASSWORD:-}
+      NEXORA_PRODUCTION: "1"
+      NEXORA_MYSQL_HOST: 127.0.0.1
+      NEXORA_MYSQL_PORT: ${NEXORA_MYSQL_PORT:-3306}
+      NEXORA_MYSQL_USER: ${NEXORA_MYSQL_USER:-nexora}
+      NEXORA_MYSQL_PASSWORD: ${NEXORA_MYSQL_PASSWORD:?Set NEXORA_MYSQL_PASSWORD in .env}
+      NEXORA_MYSQL_DATABASE: ${NEXORA_MYSQL_DATABASE:-nexora}
+    volumes:
+      - nexora-data:/data
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+
+# nexora-mysql: accounts, plans and usage. Back it up: it is the only copy of your users, e.g.
+#   docker compose -f docker-compose.prod.yml exec mysql sh -c 'mysqldump -uroot -p"$MYSQL_ROOT_PASSWORD" nexora' > nexora.sql
+volumes:
+  nexora-mysql:
+  nexora-data:

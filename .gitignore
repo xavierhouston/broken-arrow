@@ -1,0 +1,21 @@
+# dependencies & build output
+node_modules/
+dist/
+dist-test/
+.next/
+*.tsbuildinfo
+*.vsix
+.vscode-test/
+
+# secrets & local state
+.env
+.env.*
+!.env.example
+server/api-server/data/
+server/ai-server/nexora.state.json
+server/ai-server/nexora.supervisor.json
+vscode/.claude/
+
+# logs & backups
+*.log
+*.zip

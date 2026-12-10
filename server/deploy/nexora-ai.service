@@ -1,0 +1,31 @@
+# systemd unit for the Nexora AI server on a Linux production server. It runs the supervisor (:8681), which runs the
+# AI server (:8680) and lets admins turn it on and off in the admin console.
+#
+#   sudo cp deploy/nexora-ai.service /etc/systemd/system/
+#   sudo systemctl daemon-reload && sudo systemctl enable --now nexora-ai
+#   journalctl -u nexora-ai -f        # logs
+#
+# Edit the paths below: where this repository's server/ folder is, and where the GGUF models are.
+# llama-server must be a CUDA build: put it in server/ai-server/runtime/ or on PATH (see ai-server/README.md).
+
+[Unit]
+Description=Nexora AI server (local model on the GPU)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=nexora
+WorkingDirectory=/opt/nexora/server/ai-server
+Environment=NEXORA_MODELS_DIR=/srv/models
+Environment=NEXORA_HOST=127.0.0.1
+ExecStart=/usr/bin/node src/supervisor.mjs
+Restart=always
+RestartSec=5
+# Loading a large model can take minutes.
+TimeoutStartSec=900
+# Turning off unloads the model first.
+TimeoutStopSec=60
+
+[Install]
+WantedBy=multi-user.target

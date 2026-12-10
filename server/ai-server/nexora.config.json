@@ -1,0 +1,23 @@
+{
+	"host": "127.0.0.1",
+	"port": 8680,
+	"engine": {
+		"runtimeDir": null,
+		"vendorDir": null,
+		"port": 8678,
+		"threads": 8,
+		"startupTimeoutSeconds": 600
+	},
+	"modelsDir": "H:\\Bionic",
+	"defaultModel": "qwen4-35b-a3b",
+	"models": {
+		"qwen4-35b-a3b": {
+			"file": "lmstudio-community/Qwen4-35B-A3B-GGUF/Qwen4-35B-A3B-Q4_K_M.gguf",
+			"contextSize": 16384,
+			"gpuLayers": 99,
+			"cpuMoe": true,
+			"toolCalling": true,
+			"maxOutputTokens": 4096
+		}
+	}
+}

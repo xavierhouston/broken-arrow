@@ -1,0 +1,66 @@
+# Nexora API server in Docker, for development on this PC. Start with:  docker compose up -d --build   (from this folder)
+# For production on a server, see docker-compose.prod.yml.
+#
+#   Nexora IDE ──▶ api-server (Docker, localhost:8679) ──▶ ai-server (Windows host, :8680, GPU) ──▶ llama.cpp
+#                      │
+#                      └──▶ mysql (Docker, accounts, plans, usage)
+#
+# The AI server runs on the host, not in Docker, so it gets the GPU and all system RAM directly.
+# Start it first with server/start-ai-server.cmd. Settings come from .env; see .env.example.
+# Accounts live in MySQL (the mysql service). To run only the database, for npm run dev: docker compose up -d mysql
+name: nexora
+
+services:
+  # The accounts database. Reachable from this PC on 127.0.0.1:3306 (npm run dev, the tests, MySQL tools).
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${NEXORA_MYSQL_DATABASE:-nexora}
+      MYSQL_USER: ${NEXORA_MYSQL_USER:-nexora}
+      MYSQL_PASSWORD: ${NEXORA_MYSQL_PASSWORD:-nexora-dev}
+      MYSQL_ROOT_PASSWORD: ${NEXORA_MYSQL_ROOT_PASSWORD:-nexora-dev-root}
+    ports:
+      - "127.0.0.1:${NEXORA_MYSQL_PORT:-3306}:3306"
+    volumes:
+      - nexora-mysql:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+
+  api-server:
+    build: ./api-server
+    image: nexora/api-server:dev
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    ports:
+      - "${NEXORA_API_BIND:-127.0.0.1}:${NEXORA_API_PORT:-8679}:8679"
+    environment:
+      NEXORA_AI_SERVER_URL: ${NEXORA_AI_SERVER_URL:-http://host.docker.internal:8680}
+      NEXORA_AI_SUPERVISOR_URL: ${NEXORA_AI_SUPERVISOR_URL:-http://host.docker.internal:8681}
+      NEXORA_AUTH: ${NEXORA_AUTH:-accounts}
+      NEXORA_ADMIN_EMAILS: ${NEXORA_ADMIN_EMAILS:-}
+      NEXORA_API_KEYS: ${NEXORA_API_KEYS:-}
+      NEXORA_DEFAULT_ADMIN: ${NEXORA_DEFAULT_ADMIN-root}
+      NEXORA_DEFAULT_ADMIN_PASSWORD: ${NEXORA_DEFAULT_ADMIN_PASSWORD:-}
+      NEXORA_PRODUCTION: ${NEXORA_PRODUCTION:-0}
+      NEXORA_MYSQL_HOST: mysql
+      NEXORA_MYSQL_PORT: "3306"
+      NEXORA_MYSQL_USER: ${NEXORA_MYSQL_USER:-nexora}
+      NEXORA_MYSQL_PASSWORD: ${NEXORA_MYSQL_PASSWORD:-nexora-dev}
+      NEXORA_MYSQL_DATABASE: ${NEXORA_MYSQL_DATABASE:-nexora}
+    volumes:
+      - nexora-data:/data
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+# nexora-mysql: accounts, plans and usage. nexora-data: nexora.vsix for the download link.
+# Both survive rebuilds; `docker compose down -v` deletes them.
+volumes:
+  nexora-mysql:
+  nexora-data:
