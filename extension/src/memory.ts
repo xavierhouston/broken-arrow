@@ -89,7 +89,7 @@ export function parseMemory(fileName: string, text: string): Memory | undefined 
 /** The MEMORY.md index: one line per memory. */
 export function formatIndex(memories: readonly Memory[]): string {
 	const lines = memories.map(m => `- [${m.name}](${m.name}.md) (${m.type}) — ${oneLine(m.description)}`);
-	return `# Memory\n\nNexora keeps this index up to date. Edit or delete the memory files next to it to change what Nexora remembers.\n\n${lines.join('\n')}\n`;
+	return `# Memory\n\nNexora keeps this index up to date. Edit or delete the memory files next to it to change what Arrow remembers.\n\n${lines.join('\n')}\n`;
 }
 
 export type MemoryInput = { name?: unknown; description?: unknown; type?: unknown; content?: unknown };

@@ -1,29 +1,34 @@
 #!/usr/bin/env node
 /*---------------------------------------------------------------------------------------------
- *  Copyright (c) Nexora. All rights reserved.
+ *  Copyright (c) Arrow. All rights reserved.
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
+import { totalmem } from 'node:os';
 import { dirname, resolve } from 'node:path';
 import { Readable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import { discoverModels, loadConfig, usesExpertOffload, withExpertOffload } from './config.mjs';
-import { Engine } from './engine.mjs';
 import { Monitor } from './monitor.mjs';
+import { EnginePool } from './pool.mjs';
 import { findRuntime } from './runtime.mjs';
 import { Watchdog } from './watchdog.mjs';
 
 const packageRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const maxBodyBytes = 64 * 1024 * 1024;
 
-export function createNexoraServer(config, { monitor = new Monitor(), statePath, overridesPath, onShutdown } = {}) {
+export function createNexoraServer(config, { monitor = new Monitor(), statePath, overridesPath, onShutdown, createEngine } = {}) {
 	const runtime = findRuntime(config.engine, packageRoot);
-	const engine = new Engine(config.engine, runtime);
+	const pool = new EnginePool(config.engine, runtime, {
+		reservedPorts: [config.port, 8679, 8681],
+		memoryBytes: () => memoryBudget(config.engine, monitor),
+		createEngine,
+	});
 	const apiKey = process.env.NEXORA_API_KEY;
 	const watchdog = new Watchdog({
-		engine, monitor,
+		pool, monitor,
 		defaultModel: () => resolveModel(config.defaultModel),
 		settings: config.watchdog,
 		statePath,
@@ -52,8 +57,8 @@ export function createNexoraServer(config, { monitor = new Monitor(), statePath,
 			model: model.id,
 			enabled: usesExpertOffload(model.settings),
 			overridden: Object.hasOwn(expertOffload, model.id),
-			loaded: engine.modelId === model.id && (engine.state === 'ready' || engine.state === 'loading'),
-			engine: engine.status,
+			loaded: pool.isLoaded(model.id),
+			engine: pool.status,
 		};
 	}
 
@@ -74,7 +79,7 @@ export function createNexoraServer(config, { monitor = new Monitor(), statePath,
 			object: 'model',
 			owned_by: 'nexora',
 			created: 0,
-			// Nexora extensions to the OpenAI model object, read by the Nexora IDE.
+			// Arrow extensions to the OpenAI model object, read by the Arrow IDE.
 			nexora: {
 				file: model.path,
 				size_bytes: model.sizeBytes,
@@ -84,19 +89,17 @@ export function createNexoraServer(config, { monitor = new Monitor(), statePath,
 				expert_offload: usesExpertOffload(s),
 				configured: model.configured,
 				default: model.id === config.defaultModel,
-				loaded: engine.state === 'ready' && engine.modelId === model.id,
+				loaded: pool.isReady(model.id),
 			},
 		};
 	}
 
 	async function proxy(req, res, path) {
-		const body = JSON.parse((await readBody(req)) || '{}');
+		const body = applyReasoningEffort(JSON.parse((await readBody(req)) || '{}'));
 		const model = resolveModel(body.model);
-		engine.checkNotHeld();
-		await engine.ensureModel(model);
+		const { engine, release } = await pool.acquire(model);
 		body.model = model.id;
 
-		const release = engine.acquire();
 		const tracked = monitor.track(path, model.id, !!body.stream);
 		let status = 499;
 		const upstream = new AbortController();
@@ -145,18 +148,19 @@ export function createNexoraServer(config, { monitor = new Monitor(), statePath,
 			}
 
 			if (req.method === 'GET' && path === '/health') {
-				return send(res, 200, { status: 'ok', engine: engine.status, model: engine.modelId ?? null });
+				return send(res, 200, { status: 'ok', engine: pool.status, model: pool.modelId ?? null, models: pool.readyModels });
 			}
 			if (req.method === 'GET' && (path === '/v1/models' || path === '/models')) {
 				return send(res, 200, { object: 'list', data: [...models().values()].map(describe) });
 			}
 			if (req.method === 'GET' && path === '/nexora/status') {
 				return send(res, 200, {
-					engine: engine.status,
-					model: engine.modelId ?? null,
-					error: engine.error ?? null,
-					stoppedBy: engine.held?.by ?? null,
-					stopReason: engine.held?.reason ?? null,
+					engine: pool.status,
+					model: pool.modelId ?? null,
+					models: pool.readyModels,
+					error: pool.error ?? null,
+					stoppedBy: pool.held?.by ?? null,
+					stopReason: pool.held?.reason ?? null,
 					defaultModel: config.defaultModel,
 					runtime: runtime.source,
 					modelsDir: config.modelsDir,
@@ -164,7 +168,7 @@ export function createNexoraServer(config, { monitor = new Monitor(), statePath,
 			}
 			if (req.method === 'GET' && path === '/nexora/logs') {
 				const n = Math.min(Number(url.searchParams.get('n')) || 100, 400);
-				return send(res, 200, { lines: engine.log.slice(-n) });
+				return send(res, 200, { lines: pool.log.slice(-n) });
 			}
 			if (req.method === 'GET' && path === '/nexora/metrics') {
 				await monitor.live(); // The machine as it is now, not as of the last 10 s sample.
@@ -173,26 +177,29 @@ export function createNexoraServer(config, { monitor = new Monitor(), statePath,
 			// Loading a model is an explicit request to run it, so it also clears a stop.
 			if (req.method === 'POST' && (path === '/nexora/load' || path === '/nexora/start')) {
 				const body = JSON.parse((await readBody(req)) || '{}');
-				const model = body.model ? resolveModel(body.model) : engine.lastModel ?? resolveModel(config.defaultModel);
+				const model = body.model ? resolveModel(body.model) : pool.lastModel ?? resolveModel(config.defaultModel);
 				watchdog.adminActed();
 				if (path === '/nexora/load') {
-					await engine.start(model);
+					await pool.start(model);
 					return send(res, 200, describe(model));
 				}
 				// Loading can take minutes: answer now; the admin console follows progress in /nexora/metrics.
-				engine.start(model).catch(() => { }); // The error shows in the engine state and logs.
+				pool.start(model).catch(() => { }); // The error shows in the engine state and logs.
 				return send(res, 202, metrics());
 			}
 			if (req.method === 'POST' && path === '/nexora/stop') {
 				const body = JSON.parse((await readBody(req)) || '{}');
-				await engine.halt('admin', typeof body.reason === 'string' && body.reason.trim() ? body.reason.trim().slice(0, 200) : 'stopped from the admin console');
+				await pool.halt('admin', typeof body.reason === 'string' && body.reason.trim() ? body.reason.trim().slice(0, 200) : 'stopped from the admin console');
 				return send(res, 200, metrics());
 			}
 			if (req.method === 'POST' && path === '/nexora/restart') {
 				const body = JSON.parse((await readBody(req)) || '{}');
-				const model = body.model ? resolveModel(body.model) : engine.lastModel ?? resolveModel(config.defaultModel);
 				watchdog.adminActed();
-				engine.restart(model, 'requested by an admin').catch(() => { }); // Errors show in the engine state and logs.
+				// Without a model: every loaded model, or the last one asked for when none is loaded.
+				const restarting = body.model
+					? pool.restart(resolveModel(body.model), 'requested by an admin')
+					: pool.restartAll(pool.lastModel ?? resolveModel(config.defaultModel), 'requested by an admin');
+				restarting.catch(() => { }); // Errors show in the engine state and logs.
 				return send(res, 202, metrics());
 			}
 			// MoE expert offload: experts in RAM and everything else on the GPU, or llama.cpp's own layer split.
@@ -204,7 +211,7 @@ export function createNexoraServer(config, { monitor = new Monitor(), statePath,
 				if (typeof body.enabled !== 'boolean') {
 					throw httpError(400, 'enabled must be true or false.');
 				}
-				const current = resolveModel(body.model ?? engine.modelId);
+				const current = resolveModel(body.model ?? pool.modelId);
 				if (usesExpertOffload(current.settings) === body.enabled) {
 					return send(res, 200, offloadState(current));
 				}
@@ -212,13 +219,18 @@ export function createNexoraServer(config, { monitor = new Monitor(), statePath,
 				writeOverrides(overridesPath, { expertOffload });
 				const model = resolveModel(current.id);
 				const wasLoaded = offloadState(model).loaded;
-				if (engine.lastModel?.id === model.id) {
-					engine.lastModel = model; // A later start or watchdog restart must not bring back the old settings.
+				// A later start or watchdog restart must not bring back the old settings.
+				if (pool.lastModel?.id === model.id) {
+					pool.lastModel = model;
+				}
+				const loadedEngine = pool.engines.get(model.id);
+				if (loadedEngine) {
+					loadedEngine.lastModel = model;
 				}
 				if (wasLoaded) {
 					// The new split only takes effect when llama.cpp loads the model again.
 					watchdog.adminActed();
-					engine.restart(model, `expert offload turned ${body.enabled ? 'on' : 'off'}`).catch(() => { });
+					pool.restart(model, `expert offload turned ${body.enabled ? 'on' : 'off'}`).catch(() => { });
 				}
 				return send(res, wasLoaded ? 202 : 200, { ...offloadState(model), reloading: wasLoaded });
 			}
@@ -240,9 +252,11 @@ export function createNexoraServer(config, { monitor = new Monitor(), statePath,
 				setImmediate(onShutdown);
 				return;
 			}
+			// With a model, unloads that one; without, every model.
 			if (req.method === 'POST' && path === '/nexora/unload') {
-				await engine.stop();
-				return send(res, 200, { engine: engine.state });
+				const body = JSON.parse((await readBody(req)) || '{}');
+				await (body.model ? pool.unload(resolveModel(body.model).id) : pool.stop());
+				return send(res, 200, { engine: pool.state, models: pool.readyModels });
 			}
 			if (req.method === 'POST' && ['/v1/chat/completions', '/v1/completions', '/v1/embeddings', '/infill'].includes(path)) {
 				return await proxy(req, res, path);
@@ -261,18 +275,22 @@ export function createNexoraServer(config, { monitor = new Monitor(), statePath,
 	function metrics() {
 		return {
 			time: Date.now(),
+			// Over every loaded model; `engines` has each one.
 			engine: {
-				state: engine.status,
-				model: engine.modelId ?? null,
-				error: engine.error ?? null,
-				stopped: engine.held ?? null,
-				readyAt: engine.readyAt ?? null,
-				loadSeconds: engine.loadMs === undefined ? null : Math.round(engine.loadMs / 100) / 10,
-				restarts: engine.restarts,
-				activeRequests: engine.active,
+				state: pool.status,
+				model: pool.readyModels.join(', ') || null,
+				error: pool.error ?? null,
+				stopped: pool.held ?? null,
+				readyAt: pool.readyAt ?? null,
+				loadSeconds: pool.loadMs === undefined ? null : Math.round(pool.loadMs / 100) / 10,
+				restarts: pool.restarts,
+				activeRequests: pool.active,
 				runtime: runtime.source,
 				defaultModel: config.defaultModel,
+				maxLoadedModels: config.engine.maxLoadedModels ?? null,
+				memoryBudgetBytes: memoryBudget(config.engine, monitor),
 			},
+			engines: pool.describe(),
 			system: monitor.system,
 			performance: monitor.performance(15),
 			history: monitor.history,
@@ -280,7 +298,20 @@ export function createNexoraServer(config, { monitor = new Monitor(), statePath,
 		};
 	}
 
-	return { server, engine, runtime, resolveModel, monitor, watchdog };
+	return { server, pool, runtime, resolveModel, monitor, watchdog };
+}
+
+/**
+ * Memory the loaded models may use in all: `engine.memoryGb` when set, otherwise VRAM and RAM together, less
+ * `engine.reserveGb` (4) for the system and other programs.
+ */
+export function memoryBudget(engineConfig, monitor) {
+	const gb = 1024 ** 3;
+	if (engineConfig.memoryGb) {
+		return engineConfig.memoryGb * gb;
+	}
+	const vram = monitor.system.gpus.reduce((sum, g) => sum + (g.memoryTotalMb ?? 0) * 1024 * 1024, 0);
+	return vram + (monitor.system.memTotalBytes ?? totalmem()) - (engineConfig.reserveGb ?? 4) * gb;
 }
 
 function send(res, status, body) {
@@ -294,6 +325,32 @@ function send(res, status, body) {
 		return;
 	}
 	res.writeHead(status, { ...headers, 'content-type': 'application/json' }).end(JSON.stringify(body));
+}
+
+/** The thinking levels a request can ask for, as the model's chat template names them. */
+export const reasoningEfforts = ['off', 'low', 'high', 'xhigh'];
+
+/**
+ * Moves a request's `reasoning_effort` (one of reasoningEfforts) into `chat_template_kwargs`, where llama-server
+ * hands it to the model's chat template, which sets how long the model thinks. A request without one keeps the
+ * template's default. Returns the body; throws a 400 for an unknown level.
+ * @param {Record<string, unknown>} body
+ */
+export function applyReasoningEffort(body) {
+	if (body === null || typeof body !== 'object' || !('reasoning_effort' in body)) {
+		return body;
+	}
+	const effort = body.reasoning_effort;
+	delete body.reasoning_effort;
+	if (effort === undefined || effort === null) {
+		return body;
+	}
+	if (typeof effort !== 'string' || !reasoningEfforts.includes(effort)) {
+		throw httpError(400, `reasoning_effort must be one of ${reasoningEfforts.join(', ')}.`);
+	}
+	const kwargs = body.chat_template_kwargs && typeof body.chat_template_kwargs === 'object' ? body.chat_template_kwargs : {};
+	body.chat_template_kwargs = { ...kwargs, reasoning_effort: effort };
+	return body;
 }
 
 function httpError(status, message) {
@@ -346,13 +403,13 @@ async function main() {
 			return;
 		}
 		exiting = true;
-		console.log('Nexora AI server shutting down');
+		console.log('Arrow AI server shutting down');
 		server.close();
-		await engine.stop();
+		await pool.stop();
 		process.exit(0);
 	};
 	const overridesPath = process.env.NEXORA_OVERRIDES_FILE || resolve(packageRoot, 'nexora.overrides.json');
-	const { server, engine, runtime, resolveModel, monitor, watchdog } = createNexoraServer(config, { statePath, overridesPath, onShutdown: shutdown });
+	const { server, pool, runtime, resolveModel, monitor, watchdog } = createNexoraServer(config, { statePath, overridesPath, onShutdown: shutdown });
 	monitor.start();
 	watchdog.start();
 
@@ -360,7 +417,7 @@ async function main() {
 	process.on('SIGTERM', shutdown);
 
 	server.listen(config.port, config.host, () => {
-		console.log(`Nexora AI server listening on http://${config.host}:${config.port}`);
+		console.log(`Arrow AI server listening on http://${config.host}:${config.port}`);
 		console.log(`  runtime: ${runtime.source}`);
 		console.log(`  models:  ${config.modelsDir}`);
 		console.log(`  default: ${config.defaultModel}`);
@@ -369,7 +426,7 @@ async function main() {
 	if (!process.argv.includes('--no-preload') && config.defaultModel) {
 		const started = Date.now();
 		try {
-			await engine.ensureModel(resolveModel(config.defaultModel));
+			await pool.ensureModel(resolveModel(config.defaultModel));
 			console.log(`  ${config.defaultModel} loaded in ${((Date.now() - started) / 1000).toFixed(1)}s`);
 		} catch (err) {
 			console.error(`  could not load ${config.defaultModel}: ${err.message}`);

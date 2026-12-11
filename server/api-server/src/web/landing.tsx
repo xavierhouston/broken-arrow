@@ -1,19 +1,11 @@
 'use client';
 
-// The public landing page at /: what Nexora is, how to start, the plans and their limits, and questions people ask.
+// The public landing page at /: what Arrow is, how to start, the plans and their limits, and questions people ask.
 // Styled in a dark "web3" look of its own (neon gradients, glass, a 3D code editor the agent types into); the customer portal and the admin console share it (lib/neon.tsx).
 
 import { keyframes } from '@emotion/react';
-import type { SvgIconComponent } from '@mui/icons-material';
-import ArrowForward from '@mui/icons-material/ArrowForward';
-import Check from '@mui/icons-material/Check';
-import DevicesOutlined from '@mui/icons-material/DevicesOutlined';
-import ExpandMore from '@mui/icons-material/ExpandMore';
-import ExtensionOutlined from '@mui/icons-material/ExtensionOutlined';
-import InsightsOutlined from '@mui/icons-material/InsightsOutlined';
-import LockOutlined from '@mui/icons-material/LockOutlined';
-import MemoryOutlined from '@mui/icons-material/MemoryOutlined';
-import TerminalOutlined from '@mui/icons-material/TerminalOutlined';
+import type { IconComponent } from './lib/icons';
+import { ArrowRightIcon, ArrowUpIcon, CheckIcon, ChevronDownIcon, CpuIcon, DevicesIcon, ExtensionIcon, InsightsIcon, LockIcon, TerminalIcon } from './lib/icons';
 import Accordion from '@mui/material/Accordion';
 import AccordionDetails from '@mui/material/AccordionDetails';
 import AccordionSummary from '@mui/material/AccordionSummary';
@@ -36,7 +28,7 @@ import { api, currentAccount, limitText } from './lib/core';
 import type { HeroScene } from './lib/heroScene';
 import { Backdrop, Glass, GlassButton, GlowButton, GradientText, gradient, glass, neon, pageBg, pulse, shimmer } from './lib/neon';
 import type { Account, PublicInfo, PublicPlan } from './lib/types';
-import { Columns, Logo, monoFont, PageRoot, Wordmark } from './lib/ui';
+import { AccountMenu, Brand, Columns, LogoMark, monoFont, PageRoot } from './lib/ui';
 
 const headerHeight = 64;
 
@@ -95,6 +87,38 @@ function LandingPage() {
 		currentAccount().then(a => setAccount(a ?? null), () => setAccount(null));
 	}, []);
 
+	// In-page links (#agent, #chat, ...) glide to their section instead of jumping, unless the visitor asked
+	// for reduced motion. They aim at the section's content, not its top: sections start with tall padding,
+	// so lining up the section's edge left empty space under the header and cut off the content's bottom.
+	// Content that fits below the sticky header is centred there; taller content centres its data-scroll-focus
+	// element if it has one, and otherwise starts just under the header.
+	useEffect(() => {
+		const onClick = (e: MouseEvent) => {
+			if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) {
+				return;
+			}
+			const link = (e.target as Element | null)?.closest?.('a[href^="#"]');
+			const id = link?.getAttribute('href')?.slice(1);
+			const target = id ? document.getElementById(id) : null;
+			if (!target) {
+				return;
+			}
+			e.preventDefault();
+			const room = window.innerHeight - headerHeight;
+			const content = (target.firstElementChild as HTMLElement | null) ?? target;
+			const box = content.getBoundingClientRect();
+			// A section can mark its centrepiece (the chat window in #chat) with data-scroll-focus: when the
+			// whole section doesn't fit, centre that instead, so it is in full view.
+			const focus = target.querySelector<HTMLElement>('[data-scroll-focus]');
+			const aim = box.height > room && focus && focus.offsetHeight <= room ? focus.getBoundingClientRect() : box;
+			const gap = aim.height <= room ? (room - aim.height) / 2 : 16;
+			window.scrollTo({ top: window.scrollY + aim.top - headerHeight - gap, behavior: reducedMotion ? 'auto' : 'smooth' });
+			history.pushState(null, '', `#${id}`);
+		};
+		document.addEventListener('click', onClick);
+		return () => document.removeEventListener('click', onClick);
+	}, [reducedMotion]);
+
 	const signedIn = !!account;
 	const canRegister = info ? info.registration === 'open' : true;
 
@@ -108,6 +132,7 @@ function LandingPage() {
 				<Capabilities reducedMotion={reducedMotion} />
 				<AgentShowcase reducedMotion={reducedMotion} />
 				<Features />
+				<ChatShowcase signedIn={signedIn} canRegister={canRegister} />
 				<Steps />
 				<Pricing info={info} error={infoError} signedIn={signedIn} canRegister={canRegister} />
 				<Faq defaultPlan={info?.plans.find(p => p.isDefault)} />
@@ -120,7 +145,7 @@ function LandingPage() {
 
 // --- Header ------------------------------------------------------------------------------------------
 
-const navLinks: [string, string][] = [['See it work', '#agent'], ['Features', '#features'], ['How it works', '#how'], ['Pricing', '#pricing'], ['FAQ', '#faq']];
+const navLinks: [string, string][] = [['See it work', '#agent'], ['Features', '#features'], ['How it works', '#how'], ['Pricing', '#pricing'], ['FAQ', '#faq'], ['Chat', '#chat']];
 
 function Header({ account, canRegister }: { account: Account | null | undefined; canRegister: boolean }) {
 	return (
@@ -129,19 +154,16 @@ function Header({ account, canRegister }: { account: Account | null | undefined;
 			<Container maxWidth="lg">
 				<Toolbar disableGutters sx={{ gap: 3, minHeight: headerHeight }}>
 					<Link href="/" underline="none" color="inherit" sx={{ display: 'flex', alignItems: 'center', gap: 1.25, fontWeight: 700, fontSize: 19, letterSpacing: '-0.01em' }}>
-						<Box sx={{ filter: `drop-shadow(0 0 8px ${neon.teal}aa)` }}><Logo /></Box> <Wordmark />
+						<Brand size={24} />
 					</Link>
 					<Stack component="nav" direction="row" spacing={3} sx={{ display: { xs: 'none', md: 'flex' } }}>
 						{navLinks.map(([label, href]) => (
-							<Link key={href} href={href} underline="none" sx={{ fontSize: 15, color: 'rgba(232,240,248,0.65)', transition: 'color 0.2s', '&:hover': { color: neon.teal } }}>{label}</Link>
+							<Link key={href} href={href} underline="none" sx={{ fontSize: 15, color: 'rgba(232,240,248,0.65)', transition: 'color 0.2s', '&:hover': { color: neon.orange } }}>{label}</Link>
 						))}
 					</Stack>
 					<Box sx={{ flex: 1 }} />
 					{account === undefined ? null : account ? (
-						<Stack direction="row" spacing={1}>
-							{account.user.role === 'admin' && <Button href="/admin" color="inherit" sx={{ display: { xs: 'none', sm: 'inline-flex' }, color: 'rgba(232,240,248,0.8)' }}>Admin console</Button>}
-							<GlowButton href="/account" size="medium" sx={{ px: 2 }}>Your account</GlowButton>
-						</Stack>
+						<AccountMenu email={account.user.email} isAdmin={account.user.role === 'admin'} />
 					) : (
 						<Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
 							<Button href="/login" color="inherit" sx={{ color: 'rgba(232,240,248,0.85)' }}>Sign in</Button>
@@ -159,7 +181,7 @@ function Header({ account, canRegister }: { account: Account | null | undefined;
 const stats: [number, string, string][] = [
 	[6, 'built-in tools', 'read, search, edit, write, list, run'],
 	[3, 'working modes', 'ask first, auto-edit, or plan only'],
-	[0, 'third parties', 'your code goes only to Nexora'],
+	[0, 'third parties', 'your code goes only to Arrow'],
 ];
 
 function Hero({ signedIn, canRegister, reducedMotion }: { signedIn: boolean; canRegister: boolean; reducedMotion: boolean }) {
@@ -192,21 +214,21 @@ function Hero({ signedIn, canRegister, reducedMotion }: { signedIn: boolean; can
 			<Container maxWidth="lg" sx={{ position: 'relative', py: { xs: 9, md: 8 } }}>
 				<Box sx={{ maxWidth: 640 }}>
 					<Box sx={{ ...glass, borderRadius: '999px', display: 'inline-flex', alignItems: 'center', gap: 1.25, pl: 1.25, pr: 2, py: 0.75, mb: 3, fontSize: 14, color: 'rgba(232,240,248,0.85)' }}>
-						<Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: neon.teal, animation: reducedMotion ? 'none' : `${pulse} 2s infinite` }} />
+						<Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: neon.orange, animation: reducedMotion ? 'none' : `${pulse} 2s infinite` }} />
 						AI coding agent · Built for VS Code
 					</Box>
 					<Typography component="h1" sx={{ fontSize: { xs: 42, sm: 56, md: 72 }, fontWeight: 800, lineHeight: 1.02, letterSpacing: '-0.045em' }}>
 						Hand the busywork to an agent that codes <GradientText>inside your editor</GradientText>
 					</Typography>
 					<Typography sx={{ mt: 3, fontSize: { xs: 17, md: 20 }, lineHeight: 1.6, color: 'rgba(226,234,244,0.72)', maxWidth: 560 }}>
-						Nexora reads your project, edits files and runs commands in VS Code, on your machine. Ask in plain words; review every change it makes.
+						Arrow reads your project, edits files and runs commands in VS Code, on your machine. Ask in plain words; review every change it makes.
 					</Typography>
 					<Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} sx={{ mt: 4.5 }}>
 						{signedIn
-							? <GlowButton href="/account" endIcon={<ArrowForward />}>Go to your account</GlowButton>
+							? <GlowButton href="/account" endIcon={<ArrowRightIcon />}>Go to your account</GlowButton>
 							: canRegister
-								? <GlowButton href="/register" endIcon={<ArrowForward />}>Create a free account</GlowButton>
-								: <GlowButton href="/login" endIcon={<ArrowForward />}>Sign in</GlowButton>}
+								? <GlowButton href="/register" endIcon={<ArrowRightIcon />}>Create a free account</GlowButton>
+								: <GlowButton href="/login" endIcon={<ArrowRightIcon />}>Sign in</GlowButton>}
 						<GlassButton href="#agent">Watch it work</GlassButton>
 					</Stack>
 					<Box sx={{ mt: { xs: 5, md: 7 }, display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(3, 1fr)' }, gap: 1.5 }}>
@@ -236,14 +258,14 @@ function Capabilities({ reducedMotion }: { reducedMotion: boolean }) {
 		<Stack direction="row" spacing={1.5} sx={{ pr: 1.5, flexShrink: 0 }}>
 			{capabilities.map(c => (
 				<Box key={c} sx={{ ...glass, borderRadius: '999px', px: 2, py: 0.9, whiteSpace: 'nowrap', fontSize: 14, fontFamily: c.includes('_') || c.startsWith('/') ? monoFont : undefined,
-					color: c.includes('_') || c.startsWith('/') ? neon.teal : 'rgba(232,240,248,0.8)' }}>
+					color: c.includes('_') || c.startsWith('/') ? neon.orange : 'rgba(232,240,248,0.8)' }}>
 					{c}
 				</Box>
 			))}
 		</Stack>
 	);
 	return (
-		<Box aria-label="What Nexora can do" sx={{ py: 3, borderTop: '1px solid rgba(255,255,255,0.06)', borderBottom: '1px solid rgba(255,255,255,0.06)', overflow: 'hidden',
+		<Box aria-label="What Arrow can do" sx={{ py: 3, borderTop: '1px solid rgba(255,255,255,0.06)', borderBottom: '1px solid rgba(255,255,255,0.06)', overflow: 'hidden',
 			maskImage: 'linear-gradient(to right, transparent, black 10%, black 90%, transparent)' }}>
 			<Box sx={{ display: 'flex', width: 'max-content', animation: reducedMotion ? 'none' : `${marquee} 40s linear infinite`, '&:hover': { animationPlayState: 'paused' } }}>
 				{row}
@@ -304,7 +326,7 @@ function AgentShowcase({ reducedMotion }: { reducedMotion: boolean }) {
 	return (
 		<Box component="section" id="agent" sx={{ py: { xs: 9, md: 12 } }}>
 			<Container maxWidth="lg">
-				<SectionHead eyebrow="See it work" title={<>From your request to <GradientText>passing tests</GradientText></>} subtitle="What Nexora does after you press Enter." />
+				<SectionHead eyebrow="See it work" title={<>From your request to <GradientText>passing tests</GradientText></>} subtitle="What Arrow does after you press Enter." />
 				<Glass sx={{ p: { xs: 2, md: 3 }, borderRadius: '28px' }}>
 					<Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '320px 1fr' }, gap: { xs: 3, md: 4 }, alignItems: 'center' }}>
 						<Stack component="ol" spacing={1} sx={{ p: 0, m: 0, listStyle: 'none', order: { xs: 2, md: 1 } }}>
@@ -315,14 +337,14 @@ function AgentShowcase({ reducedMotion }: { reducedMotion: boolean }) {
 										<Box component="button" type="button" onClick={() => scene.current ? scene.current.setStage(i) : setStage(i)} aria-current={active ? 'step' : undefined}
 											sx={{
 												all: 'unset', boxSizing: 'border-box', width: '100%', cursor: 'pointer', display: 'block', p: 2, borderRadius: '14px', position: 'relative', overflow: 'hidden',
-												background: active ? 'linear-gradient(90deg, rgba(46,230,197,0.14), rgba(139,92,246,0.08))' : 'transparent',
-												border: `1px solid ${active ? `${neon.teal}55` : 'transparent'}`,
+												background: active ? 'linear-gradient(90deg, rgba(252,85,14,0.14), rgba(194,65,12,0.08))' : 'transparent',
+												border: `1px solid ${active ? `${neon.orange}55` : 'transparent'}`,
 												transition: 'background 0.3s, border-color 0.3s',
 												'&:hover': { background: active ? undefined : 'rgba(255,255,255,0.04)' },
-												'&:focus-visible': { outline: `2px solid ${neon.teal}`, outlineOffset: 2 },
+												'&:focus-visible': { outline: `2px solid ${neon.orange}`, outlineOffset: 2 },
 											}}>
 											<Stack direction="row" spacing={1.5} sx={{ alignItems: 'baseline' }}>
-												<Typography sx={{ fontFamily: monoFont, fontSize: 13, color: active ? neon.teal : 'rgba(226,234,244,0.4)', fontWeight: 700 }}>{`0${i + 1}`}</Typography>
+												<Typography sx={{ fontFamily: monoFont, fontSize: 13, color: active ? neon.orange : 'rgba(226,234,244,0.4)', fontWeight: 700 }}>{`0${i + 1}`}</Typography>
 												<Box>
 													<Typography sx={{ fontWeight: 650, fontSize: 16, color: active ? '#fff' : 'rgba(226,234,244,0.6)' }}>{title}</Typography>
 													<Typography sx={{ fontSize: 14, lineHeight: 1.55, mt: 0.25, color: 'rgba(226,234,244,0.6)', display: active ? 'block' : { xs: 'none', md: 'block' } }}>{text}</Typography>
@@ -350,7 +372,7 @@ function AgentShowcase({ reducedMotion }: { reducedMotion: boolean }) {
 	);
 }
 
-/** A still illustration of a conversation with Nexora, for browsers without WebGL. */
+/** A still illustration of a conversation with Arrow, for browsers without WebGL. */
 function EditorPreview() {
 	const steps: [string, string, string?][] = [['Read', 'src/forms/signup.ts'], ['Edited', 'src/forms/signup.ts', '+18 −3'], ['Ran', 'npm test', '42 passed']];
 	return (
@@ -361,10 +383,10 @@ function EditorPreview() {
 			<Stack spacing={1} sx={{ mt: 2 }}>
 				{steps.map(([verb, target, note]) => (
 					<Stack key={verb} direction="row" spacing={1} sx={{ alignItems: 'center', fontFamily: monoFont, fontSize: 13 }}>
-						<Check sx={{ fontSize: 16, color: neon.teal }} />
+						<CheckIcon sx={{ fontSize: 16, color: neon.orange }} />
 						<Box component="span" sx={{ color: 'rgba(226,234,244,0.55)' }}>{verb}</Box>
 						<Box component="span" sx={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{target}</Box>
-						{note && <Box component="span" sx={{ color: neon.cyan }}>{note}</Box>}
+						{note && <Box component="span" sx={{ color: neon.peach }}>{note}</Box>}
 					</Stack>
 				))}
 			</Stack>
@@ -374,20 +396,20 @@ function EditorPreview() {
 
 // --- Features ----------------------------------------------------------------------------------------
 
-const features: [SvgIconComponent, string, string, string][] = [
-	[ExtensionOutlined, 'Lives in VS Code', 'Install one extension. Chats open in editor tabs beside your code, with your sessions in the side bar.', neon.teal],
-	[TerminalOutlined, 'Does the work, not just suggests it', 'It reads the files it needs, edits them, and runs your build and tests to check its own changes.', neon.cyan],
-	[DevicesOutlined, 'Your machine stays yours', 'Its tools run in your VS Code, on your computer. Edits show you a diff first, and commands ask your permission.', neon.violet],
-	[MemoryOutlined, 'Dedicated GPU servers', 'The model runs on GPUs we operate for Nexora, shared only by Nexora’s users.', neon.pink],
-	[InsightsOutlined, 'Clear, visible limits', 'Each plan has a token allowance per 5 hours and per week. Your account shows how much you have used.', neon.cyan],
-	[LockOutlined, 'Sign in through the browser', 'VS Code gets its own sign-in. See every device on your account and sign any of them out.', neon.teal],
+const features: [IconComponent, string, string, string][] = [
+	[ExtensionIcon, 'Lives in VS Code', 'Install one extension. Chats open in editor tabs beside your code, with your sessions in the side bar.', neon.orange],
+	[TerminalIcon, 'Does the work, not just suggests it', 'It reads the files it needs, edits them, and runs your build and tests to check its own changes.', neon.peach],
+	[DevicesIcon, 'Your machine stays yours', 'Its tools run in your VS Code, on your computer. Edits show you a diff first, and commands ask your permission.', neon.rust],
+	[CpuIcon, 'Dedicated GPU servers', 'The model runs on GPUs we operate for Arrow, shared only by Arrow’s users.', neon.amber],
+	[InsightsIcon, 'Clear, visible limits', 'Each plan has a token allowance per 5 hours and per week. Your account shows how much you have used.', neon.peach],
+	[LockIcon, 'Sign in through the browser', 'VS Code gets its own sign-in. See every device on your account and sign any of them out.', neon.orange],
 ];
 
 function Features() {
 	return (
 		<Box component="section" id="features" sx={{ py: { xs: 9, md: 12 } }}>
 			<Container maxWidth="lg">
-				<SectionHead eyebrow="Features" title={<>An assistant that <GradientText>finishes the task</GradientText></>} subtitle="Describe what you want. Nexora plans it, makes the changes, and checks them." />
+				<SectionHead eyebrow="Features" title={<>An assistant that <GradientText>finishes the task</GradientText></>} subtitle="Describe what you want. Arrow plans it, makes the changes, and checks them." />
 				<Columns min={300} gap={2.5}>
 					{features.map(([Icon, title, text, color]) => (
 						<Glass key={title} hover sx={{ p: 3.5 }}>
@@ -406,12 +428,87 @@ function Features() {
 	);
 }
 
+// --- Chat in the browser -----------------------------------------------------------------------------
+
+const chatPoints: [string, string][] = [
+	['Nothing to install', 'Sign in and start typing. Works on any computer or phone with a browser.'],
+	['Answers as they are written', 'Replies stream in word by word, formatted with headings, lists, tables and code you can copy in one click.'],
+	['Pick up where you left off', 'Past chats stay in the sidebar. Edit a question, ask again, or stop an answer at any time.'],
+	['One plan for both', 'Chat counts against the same allowance as VS Code, so your account shows all your usage in one place.'],
+];
+
+function ChatShowcase({ signedIn, canRegister }: { signedIn: boolean; canRegister: boolean }) {
+	const href = signedIn ? '/chat' : `${canRegister ? '/register' : '/login'}?next=${encodeURIComponent('/chat')}`;
+	return (
+		<Box component="section" id="chat" sx={{ py: { xs: 9, md: 12 } }}>
+			<Container maxWidth="lg">
+				<SectionHead eyebrow="Chat" title={<>Ask Arrow anything, <GradientText>right in your browser</GradientText></>}
+					subtitle="Not every question needs your editor. Explain a concept, draft a function or review a snippet, on the same model that powers the VS Code agent." />
+				<Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1.1fr' }, gap: { xs: 5, md: 8 }, alignItems: 'center' }}>
+					<Box>
+						<Stack component="ul" spacing={2} sx={{ p: 0, m: 0, mb: 4, listStyle: 'none' }}>
+							{chatPoints.map(([title, text]) => (
+								<Stack component="li" key={title} direction="row" spacing={1.5} sx={{ alignItems: 'flex-start' }}>
+									<Box sx={{ mt: '2px', width: 22, height: 22, flexShrink: 0, borderRadius: '50%', display: 'grid', placeItems: 'center', background: gradient, boxShadow: `0 0 14px ${neon.orange}88` }}>
+										<CheckIcon sx={{ fontSize: 14, color: '#1c0b05' }} />
+									</Box>
+									<Box>
+										<Typography sx={{ fontWeight: 700, fontSize: 16 }}>{title}</Typography>
+										<Typography sx={{ fontSize: 15, lineHeight: 1.6, color: 'rgba(226,234,244,0.62)' }}>{text}</Typography>
+									</Box>
+								</Stack>
+							))}
+						</Stack>
+						<GlowButton href={href} endIcon={<ArrowRightIcon />}>{signedIn ? 'Open chat' : 'Start chatting'}</GlowButton>
+					</Box>
+					<ChatPreview />
+				</Box>
+			</Container>
+		</Box>
+	);
+}
+
+/** A still picture of the web chat: a question, a formatted answer with code, and the message box. */
+function ChatPreview() {
+	const code = ['function debounce(fn, ms) {', '  let timer;', '  return (...args) => {', '    clearTimeout(timer);', '    timer = setTimeout(() => fn(...args), ms);', '  };', '}'];
+	return (
+		<Glass aria-hidden="true" data-scroll-focus="" sx={{ p: { xs: 2, sm: 3 }, display: 'flex', flexDirection: 'column', gap: 2.25, boxShadow: `0 40px 90px -40px ${neon.orange}77` }}>
+			<Stack direction="row" spacing={0.75} sx={{ alignItems: 'center' }}>
+				{['#ff5f57', '#febc2e', '#28c840'].map(c => <Box key={c} sx={{ width: 10, height: 10, borderRadius: '50%', bgcolor: c, opacity: 0.8 }} />)}
+				<Box sx={{ flex: 1, textAlign: 'center', fontSize: 12, color: 'rgba(226,234,244,0.45)', fontFamily: monoFont }}>arrow / chat</Box>
+			</Stack>
+			<Box sx={{ ml: 'auto', maxWidth: '82%', px: 1.75, py: 1.25, borderRadius: '14px', fontSize: 14.5, bgcolor: 'rgba(252,85,14,0.12)', border: '1px solid rgba(252,85,14,0.25)' }}>
+				How do I debounce a search box in JavaScript?
+			</Box>
+			<Stack direction="row" spacing={1.5} sx={{ alignItems: 'flex-start' }}>
+				<Box sx={{ mt: 0.25 }}><LogoMark height={20} /></Box>
+				<Box sx={{ flex: 1, minWidth: 0, fontSize: 14.5, lineHeight: 1.6 }}>
+					<Box>Wait until the user stops typing, then search once. A small helper does it:</Box>
+					<Box sx={{ my: 1.25, borderRadius: '10px', border: '1px solid rgba(255,255,255,0.08)', bgcolor: 'rgba(0,0,0,0.4)', overflow: 'hidden' }}>
+						<Box sx={{ px: 1.5, py: 0.5, fontSize: 11.5, fontFamily: monoFont, color: 'rgba(226,234,244,0.45)', borderBottom: '1px solid rgba(255,255,255,0.06)' }}>javascript</Box>
+						<Box component="pre" sx={{ m: 0, p: 1.5, fontFamily: monoFont, fontSize: 12.5, lineHeight: 1.55, overflowX: 'auto', color: '#e8f0f8' }}>
+							{code.map((line, i) => <Box key={i} component="span" sx={{ display: 'block', color: i === 0 ? neon.amber : undefined }}>{line}</Box>)}
+						</Box>
+					</Box>
+					<Box>Then call <Box component="code" sx={{ fontFamily: monoFont, fontSize: 13, px: 0.5, borderRadius: 0.5, bgcolor: 'rgba(255,255,255,0.08)' }}>debounce(search, 300)</Box> from the input&apos;s handler.</Box>
+				</Box>
+			</Stack>
+			<Box sx={{ display: 'flex', alignItems: 'center', gap: 1, p: 0.75, pl: 2, borderRadius: '16px', border: `1px solid ${neon.orange}55`, background: 'rgba(255,255,255,0.04)', boxShadow: `0 0 24px -10px ${neon.orange}88` }}>
+				<Box sx={{ flex: 1, fontSize: 14.5, color: 'rgba(226,234,244,0.45)' }}>How can I help you today?</Box>
+				<Box sx={{ width: 32, height: 32, borderRadius: '10px', display: 'grid', placeItems: 'center', background: gradient, color: '#1c0b05' }}>
+					<ArrowUpIcon sx={{ fontSize: 18 }} />
+				</Box>
+			</Box>
+		</Glass>
+	);
+}
+
 // --- How it works ------------------------------------------------------------------------------------
 
 const steps: [string, string][] = [
 	['Create your account', 'Sign up with your email. You start on the free plan.'],
-	['Install the extension', 'Add the Nexora extension to VS Code.'],
-	['Connect and sign in', 'Run “Nexora: Connect to Server”. Your browser opens; click Authorize.'],
+	['Install the extension', 'Add the Arrow extension to VS Code.'],
+	['Connect and sign in', 'Run “Arrow: Connect to Server”. Your browser opens; click Authorize.'],
 	['Start asking', 'Start a new session and describe the change you want.'],
 ];
 
@@ -421,12 +518,12 @@ function Steps() {
 			<Container maxWidth="lg">
 				<SectionHead eyebrow="How it works" title={<>Up and running in <GradientText>minutes</GradientText></>} />
 				<Box component="ol" sx={{ position: 'relative', display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr', md: 'repeat(4, 1fr)' }, gap: 3, p: 0, m: 0, listStyle: 'none' }}>
-					<Box aria-hidden="true" sx={{ display: { xs: 'none', md: 'block' }, position: 'absolute', top: 27, left: '12%', right: '12%', height: 2, background: gradient, opacity: 0.6, boxShadow: `0 0 18px ${neon.cyan}` }} />
+					<Box aria-hidden="true" sx={{ display: { xs: 'none', md: 'block' }, position: 'absolute', top: 27, left: '12%', right: '12%', height: 2, background: gradient, opacity: 0.6, boxShadow: `0 0 18px ${neon.peach}` }} />
 					{steps.map(([title, text], i) => (
 						<Box component="li" key={title} sx={{ position: 'relative', textAlign: { md: 'center' } }}>
 							<Box sx={{
 								width: 56, height: 56, borderRadius: '50%', display: 'grid', placeItems: 'center', mx: { md: 'auto' }, mb: 2.5, fontWeight: 800, fontSize: 20, color: '#fff',
-								background: pageBg, border: `2px solid ${[neon.teal, neon.cyan, neon.violet, neon.pink][i]}`, boxShadow: `0 0 24px ${[neon.teal, neon.cyan, neon.violet, neon.pink][i]}88, inset 0 0 14px ${[neon.teal, neon.cyan, neon.violet, neon.pink][i]}55`,
+								background: pageBg, border: `2px solid ${[neon.orange, neon.peach, neon.rust, neon.amber][i]}`, boxShadow: `0 0 24px ${[neon.orange, neon.peach, neon.rust, neon.amber][i]}88, inset 0 0 14px ${[neon.orange, neon.peach, neon.rust, neon.amber][i]}55`,
 							}}>
 								{i + 1}
 							</Box>
@@ -478,16 +575,16 @@ function PlanCard({ plan, showPrice, featured, signedIn, canRegister }: { plan: 
 		<Box sx={{ height: '100%', display: 'flex', flexDirection: 'column', p: 3.5 }}>
 			<Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
 				<Typography component="h3" sx={{ fontSize: 20, fontWeight: 700, flex: 1 }}>{plan.name}</Typography>
-				{featured && <Box sx={{ background: gradient, color: '#041311', fontSize: 12, fontWeight: 800, px: 1.25, py: 0.4, borderRadius: '999px', letterSpacing: '0.04em' }}>POPULAR</Box>}
+				{featured && <Box sx={{ background: gradient, color: '#1c0b05', fontSize: 12, fontWeight: 800, px: 1.25, py: 0.4, borderRadius: '999px', letterSpacing: '0.04em' }}>POPULAR</Box>}
 			</Stack>
 			{showPrice && <Typography sx={{ mt: 2, fontSize: 38, fontWeight: 800, letterSpacing: '-0.03em', lineHeight: 1.1 }}>{featured ? <GradientText>{price}</GradientText> : price}</Typography>}
 			{plan.description && <Typography sx={{ mt: showPrice ? 0.75 : 1.25, fontSize: 15, color: 'rgba(226,234,244,0.62)' }}>{plan.description}</Typography>}
 			<Box sx={{ my: 2.5, height: '1px', background: 'linear-gradient(90deg, rgba(255,255,255,0.14), transparent)' }} />
 			<Stack component="ul" spacing={1.25} sx={{ mb: 3.5, p: 0, mt: 0, listStyle: 'none', fontSize: 15 }}>
-				{[`${limitText(plan.fiveHourTokens)} per 5 hours`, `${limitText(plan.weeklyTokens)} per week`, 'Nexora in VS Code', 'Sign in on all your devices'].map(item => (
+				{[`${limitText(plan.fiveHourTokens)} per 5 hours`, `${limitText(plan.weeklyTokens)} per week`, 'Arrow in VS Code', 'Sign in on all your devices'].map(item => (
 					<Stack component="li" key={item} direction="row" spacing={1.25} sx={{ alignItems: 'center' }}>
-						<Box sx={{ width: 20, height: 20, borderRadius: '50%', display: 'grid', placeItems: 'center', flexShrink: 0, background: `${neon.teal}22`, border: `1px solid ${neon.teal}66` }}>
-							<Check sx={{ fontSize: 13, color: neon.teal }} />
+						<Box sx={{ width: 20, height: 20, borderRadius: '50%', display: 'grid', placeItems: 'center', flexShrink: 0, background: `${neon.orange}22`, border: `1px solid ${neon.orange}66` }}>
+							<CheckIcon sx={{ fontSize: 13, color: neon.orange }} />
 						</Box>
 						<span>{item}</span>
 					</Stack>
@@ -505,8 +602,8 @@ function PlanCard({ plan, showPrice, featured, signedIn, canRegister }: { plan: 
 	// The featured plan: an animated gradient border around a glass card.
 	return (
 		<Box sx={{
-			p: '1.5px', borderRadius: '22px', background: `linear-gradient(135deg, ${neon.teal}, ${neon.cyan}, ${neon.violet}, ${neon.pink}, ${neon.teal})`, backgroundSize: '300% 300%',
-			animation: `${shimmer} 6s ease infinite`, boxShadow: `0 24px 70px -24px ${neon.violet}cc`, transition: 'transform 0.25s', '&:hover': { transform: 'translateY(-4px)' },
+			p: '1.5px', borderRadius: '22px', background: `linear-gradient(135deg, ${neon.orange}, ${neon.peach}, ${neon.rust}, ${neon.amber}, ${neon.orange})`, backgroundSize: '300% 300%',
+			animation: `${shimmer} 6s ease infinite`, boxShadow: `0 24px 70px -24px ${neon.rust}cc`, transition: 'transform 0.25s', '&:hover': { transform: 'translateY(-4px)' },
 			'@media (prefers-reduced-motion: reduce)': { animation: 'none' },
 		}}>
 			<Box sx={{ height: '100%', borderRadius: '20.5px', background: 'linear-gradient(180deg, rgba(16,18,30,0.96), rgba(10,11,20,0.96))' }}>{body}</Box>
@@ -519,12 +616,13 @@ function PlanCard({ plan, showPrice, featured, signedIn, canRegister }: { plan: 
 function Faq({ defaultPlan }: { defaultPlan: PublicPlan | undefined }) {
 	const fallback = defaultPlan?.name ?? 'the free';
 	const questions = [
-		['What can Nexora do?', 'Nexora is a coding agent. Ask it to fix a bug, add a feature, write tests or explain code. It reads the files it needs, shows you each edit as a diff, and with your permission runs commands such as your build or tests to check the result. Ctrl+Z undoes its edits like your own.'],
-		['Where does my code go?', 'Nexora’s tools run in your VS Code, on your computer. To answer you, the agent sends the model what it needs, such as the parts of files it has read, and the server sends back the answer. Your code goes only to the Nexora server, never to a third party, and the server cannot reach into your machine.'],
-		['What happens when I reach my limit?', 'Nexora tells you when your allowance frees up again. Limits use rolling windows, so usage from more than 5 hours (or 7 days) ago stops counting on its own. For more, move to a bigger plan.'],
+		['What can Arrow do?', 'Arrow is a coding agent. Ask it to fix a bug, add a feature, write tests or explain code. It reads the files it needs, shows you each edit as a diff, and with your permission runs commands such as your build or tests to check the result. Ctrl+Z undoes its edits like your own.'],
+		['Where does my code go?', 'Arrow’s tools run in your VS Code, on your computer. To answer you, the agent sends the model what it needs, such as the parts of files it has read, and the server sends back the answer. Your code goes only to the Arrow server, never to a third party, and the server cannot reach into your machine.'],
+		['What happens when I reach my limit?', 'Arrow tells you when your allowance frees up again. Limits use rolling windows, so usage from more than 5 hours (or 7 days) ago stops counting on its own. For more, move to a bigger plan.'],
 		['How do I pay for a plan?', 'Choose a plan from your account page. Our team reviews the request and switches your plan on; you’ll see it on your account page as soon as it is active. There is no card payment on this site.'],
 		['What happens when a plan ends?', `Paid plans run for the period that was approved. When it ends, your account moves back to ${defaultPlan ? `the ${fallback}` : fallback} plan automatically, and you can renew from your account page.`],
-		['Which editors does Nexora work with?', 'Nexora is an extension for Visual Studio Code.'],
+		['Can I use Arrow without VS Code?', 'Yes. Open Chat in your browser to ask questions, get explanations and code snippets, and keep a list of past chats. Web chat uses the same plan and limits as VS Code. It cannot read or edit files on your computer; for that, use the extension. Your chats are kept in your browser, not on our servers.'],
+		['Which editors does Arrow work with?', 'Arrow is an extension for Visual Studio Code.'],
 	];
 	return (
 		<Box component="section" id="faq" sx={{ py: { xs: 9, md: 12 } }}>
@@ -534,9 +632,9 @@ function Faq({ defaultPlan }: { defaultPlan: PublicPlan | undefined }) {
 					{questions.map(([question, answer]) => (
 						<Accordion key={question} disableGutters elevation={0} sx={{
 							...glass, borderRadius: '16px !important', color: 'inherit', '&::before': { display: 'none' }, transition: 'border-color 0.2s',
-							'&.Mui-expanded': { borderColor: `${neon.teal}55` },
+							'&.Mui-expanded': { borderColor: `${neon.orange}55` },
 						}}>
-							<AccordionSummary expandIcon={<ExpandMore sx={{ color: neon.teal }} />} sx={{ px: 3, py: 0.5 }}>
+							<AccordionSummary expandIcon={<ChevronDownIcon sx={{ color: neon.orange }} />} sx={{ px: 3, py: 0.5 }}>
 								<Typography sx={{ fontWeight: 650, fontSize: 16 }}>{question}</Typography>
 							</AccordionSummary>
 							<AccordionDetails sx={{ px: 3, pt: 0, pb: 2.5 }}>
@@ -558,7 +656,7 @@ function CallToAction({ signedIn, canRegister }: { signedIn: boolean; canRegiste
 			<Container maxWidth="lg">
 				<Glass sx={{
 					borderRadius: '32px', textAlign: 'center', px: { xs: 3, md: 8 }, py: { xs: 7, md: 10 },
-					background: `radial-gradient(ellipse 60% 80% at 20% 0%, ${neon.teal}33, transparent 60%), radial-gradient(ellipse 60% 80% at 85% 100%, ${neon.violet}40, transparent 60%), rgba(255,255,255,0.03)`,
+					background: `radial-gradient(ellipse 60% 80% at 20% 0%, ${neon.orange}33, transparent 60%), radial-gradient(ellipse 60% 80% at 85% 100%, ${neon.rust}40, transparent 60%), rgba(255,255,255,0.03)`,
 				}}>
 					<Box aria-hidden="true" sx={{
 						position: 'absolute', inset: 0, opacity: 0.5,
@@ -567,12 +665,12 @@ function CallToAction({ signedIn, canRegister }: { signedIn: boolean; canRegiste
 					}} />
 					<Box sx={{ position: 'relative' }}>
 						<Typography component="h2" sx={{ fontSize: { xs: 32, md: 52 }, fontWeight: 800, letterSpacing: '-0.04em', lineHeight: 1.08 }}>
-							Ready to ship with <GradientText>Nexora</GradientText>?
+							Ready to ship with <GradientText>Arrow</GradientText>?
 						</Typography>
 						<Typography sx={{ mt: 2, fontSize: { xs: 16, md: 18 }, color: 'rgba(226,234,244,0.7)' }}>
 							Create an account, install the extension, and ask for your first change.
 						</Typography>
-						<GlowButton href={signedIn ? '/account' : canRegister ? '/register' : '/login'} endIcon={<ArrowForward />} sx={{ mt: 4.5 }}>
+						<GlowButton href={signedIn ? '/account' : canRegister ? '/register' : '/login'} endIcon={<ArrowRightIcon />} sx={{ mt: 4.5 }}>
 							{signedIn ? 'Go to your account' : canRegister ? 'Get started free' : 'Sign in'}
 						</GlowButton>
 					</Box>
@@ -587,13 +685,13 @@ function Footer() {
 		<Box component="footer" sx={{ borderTop: '1px solid rgba(255,255,255,0.07)', py: 4 }}>
 			<Container maxWidth="lg">
 				<Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} sx={{ alignItems: { sm: 'center' } }}>
-					<Stack direction="row" spacing={1} sx={{ alignItems: 'center', flex: 1 }}>
-						<Logo size={20} />
-						<Typography variant="body2" sx={{ color: 'rgba(226,234,244,0.5)' }}>{`© ${new Date().getFullYear()} Nexora`}</Typography>
+					<Stack direction="row" spacing={2} sx={{ alignItems: 'center', flex: 1 }}>
+						<Brand size={18} />
+						<Typography variant="body2" sx={{ color: 'rgba(226,234,244,0.5)' }}>{`© ${new Date().getFullYear()} Arrow`}</Typography>
 					</Stack>
 					<Stack direction="row" spacing={3}>
-						{[['Pricing', '#pricing'], ['FAQ', '#faq'], ['Sign in', '/login'], ['Your account', '/account']].map(([label, href]) => (
-							<Link key={label} href={href} variant="body2" underline="none" sx={{ color: 'rgba(226,234,244,0.55)', '&:hover': { color: neon.teal } }}>{label}</Link>
+						{[['Pricing', '#pricing'], ['FAQ', '#faq'], ['Chat', '/chat'], ['Sign in', '/login'], ['Your account', '/account']].map(([label, href]) => (
+							<Link key={label} href={href} variant="body2" underline="none" sx={{ color: 'rgba(226,234,244,0.55)', '&:hover': { color: neon.orange } }}>{label}</Link>
 						))}
 					</Stack>
 				</Stack>
@@ -605,7 +703,7 @@ function Footer() {
 function SectionHead({ eyebrow, title, subtitle }: { eyebrow: string; title: ReactNode; subtitle?: string }) {
 	return (
 		<Box sx={{ textAlign: 'center', maxWidth: 720, mx: 'auto', mb: { xs: 5, md: 7 } }}>
-			<Box sx={{ ...glass, borderRadius: '999px', display: 'inline-block', px: 1.75, py: 0.5, color: neon.teal, fontWeight: 700, fontSize: 13, letterSpacing: '0.1em', textTransform: 'uppercase' }}>
+			<Box sx={{ ...glass, borderRadius: '999px', display: 'inline-block', px: 1.75, py: 0.5, color: neon.orange, fontWeight: 700, fontSize: 13, letterSpacing: '0.1em', textTransform: 'uppercase' }}>
 				{eyebrow}
 			</Box>
 			<Typography component="h2" sx={{ mt: 2, fontSize: { xs: 30, md: 46 }, fontWeight: 800, letterSpacing: '-0.035em', lineHeight: 1.1 }}>{title}</Typography>

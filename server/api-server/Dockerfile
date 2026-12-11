@@ -1,4 +1,4 @@
-# Nexora API server: the endpoint the IDE connects to. A Next.js app (web pages + API), run as its standalone server.
+# Arrow API server: the endpoint the IDE connects to. A Next.js app (web pages + API), run as its standalone server.
 
 # The app is built on the host with `npm install` and `npm run build`, into .next/standalone, which holds the
 # server and the few packages it needs. So building this image downloads no packages and works offline once the

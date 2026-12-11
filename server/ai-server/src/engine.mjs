@@ -1,5 +1,5 @@
 /*---------------------------------------------------------------------------------------------
- *  Copyright (c) Nexora. All rights reserved.
+ *  Copyright (c) Arrow. All rights reserved.
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
@@ -9,17 +9,19 @@ import { delimiter } from 'node:path';
 const logLimit = 400;
 
 /**
- * Owns one llama-server process. Only one model is loaded at a time: on a 4 GB GPU two would not fit.
- * Switching models waits for in-flight requests on the current model to finish.
+ * Owns one llama-server process, which runs one model at a time. The pool (pool.mjs) keeps one engine per loaded
+ * model. Switching an engine to another model waits for in-flight requests on the current model to finish.
  */
 export class Engine {
 	/**
-	 * @param {object} engineConfig the `engine` section of the config
+	 * @param {object} engineConfig the `engine` section of the config; `port` is this engine's llama-server port
 	 * @param {import('./runtime.mjs').Runtime} runtime
+	 * @param {{ log?: string[], name?: string }} [options] a log shared with other engines, and the name its lines carry there
 	 */
-	constructor(engineConfig, runtime) {
+	constructor(engineConfig, runtime, { log = [], name } = {}) {
 		this.config = engineConfig;
 		this.runtime = runtime;
+		this.name = name;
 		/** @type {'idle'|'loading'|'ready'|'error'} */
 		this.state = 'idle';
 		/** @type {string|undefined} */
@@ -27,7 +29,7 @@ export class Engine {
 		/** @type {string|undefined} */
 		this.error = undefined;
 		/** @type {string[]} */
-		this.log = [];
+		this.log = log;
 		this.process = undefined;
 		this.active = 0;
 		this.idleWaiters = [];
@@ -39,6 +41,8 @@ export class Engine {
 		/** The last model asked for, so a restart brings back the same one. */
 		this.lastModel = undefined;
 		this.restarts = 0;
+		/** When a request last started or finished on this engine, so the pool unloads the least recently used. */
+		this.lastUsedAt = 0;
 		/**
 		 * Set while an admin or the watchdog has stopped the engine: model requests are refused, instead of loading
 		 * the model again, until it is started.
@@ -221,6 +225,9 @@ export class Engine {
 	}
 
 	append(line) {
+		if (this.name) {
+			line = `[${this.name}] ${line}`;
+		}
 		this.log.push(line);
 		if (this.log.length > logLimit) {
 			this.log.splice(0, this.log.length - logLimit);

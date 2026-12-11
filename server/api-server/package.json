@@ -2,7 +2,7 @@
 	"name": "nexora-api-server",
 	"version": "0.2.0",
 	"private": true,
-	"description": "Nexora API server: the endpoint the Nexora IDE connects to. User accounts, plans and the admin console; forwards model requests to the AI server. A Next.js app: the web pages and the API in one TypeScript codebase.",
+	"description": "Arrow API server: the endpoint the Arrow IDE connects to. User accounts, plans and the admin console; forwards model requests to the AI server. A Next.js app: the web pages and the API in one TypeScript codebase.",
 	"type": "module",
 	"scripts": {
 		"dev": "next dev -p 8679",
@@ -20,8 +20,8 @@
 		"@emotion/cache": "^11.14.0",
 		"@emotion/react": "^11.14.0",
 		"@emotion/styled": "^11.14.1",
-		"@mui/icons-material": "^9.6.0",
 		"@mui/material": "^9.6.0",
+		"lucide-react": "^1.90.0",
 		"mysql2": "^3.26.1",
 		"next": "^16.5.1",
 		"react": "^19.3.1",

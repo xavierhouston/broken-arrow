@@ -1,10 +1,10 @@
 /*---------------------------------------------------------------------------------------------
- *  Copyright (c) Nexora. All rights reserved.
+ *  Copyright (c) Arrow. All rights reserved.
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
 /**
- * The public Nexora API: accounts, plans and the admin console's data, and model traffic forwarded to the AI server.
+ * The public Arrow API: accounts, plans and the admin console's data, and model traffic forwarded to the AI server.
  * One route table on standard Request and Response; the Next.js route handlers (src/app) hand their requests to it,
  * and the tests call it directly. The web pages themselves are Next.js pages, not part of this table.
  */
@@ -56,7 +56,7 @@ export interface ApiOptions {
 	 * process: tokens made then cannot be copied after a restart.
 	 */
 	tokenKey?: Buffer;
-	/** The Nexora extension (nexora.vsix) offered at /download/nexora.vsix, when the file exists. */
+	/** The Arrow extension (nexora.vsix) offered at /download/nexora.vsix, when the file exists. */
 	extensionFile?: string;
 	log?: (line: string) => void;
 }
@@ -248,7 +248,7 @@ export async function createApi(options: ApiOptions): Promise<Api> {
 			}
 			const found = await store.sessionFor(token);
 			if (!found || found.session.kind === 'web') {
-				throw httpError(401, 'Your sign-in has expired or is not valid. Sign in to Nexora again.', 'invalid_token');
+				throw httpError(401, 'Your sign-in has expired or is not valid. Sign in to Arrow again.', 'invalid_token');
 			}
 			return { kind: 'user', ...found };
 		}
@@ -265,13 +265,13 @@ export async function createApi(options: ApiOptions): Promise<Api> {
 	async function authorize(request: Request, access: Access): Promise<Caller | undefined> {
 		const who = access === 'public' ? undefined : await caller(request, { cookies: access !== 'model' });
 		if (who?.kind === 'user' && who.user.status !== 'active') {
-			throw httpError(403, 'Your Nexora account is disabled. Contact your administrator.', 'account_disabled');
+			throw httpError(403, 'Your Arrow account is disabled. Contact your administrator.', 'account_disabled');
 		}
 		if (who?.kind === 'user' && who.viaCookie && request.method !== 'GET' && !sameOrigin(request)) {
 			throw httpError(403, 'Cross-site request refused.');
 		}
 		if (access === 'model' && !who && (authMode !== 'off' || keys.size > 0)) {
-			throw httpError(401, 'Sign in to Nexora to use the model: run "Nexora: Sign In" in VS Code.', 'not_signed_in');
+			throw httpError(401, 'Sign in to Arrow to use the model: run "Arrow: Sign In" in VS Code.', 'not_signed_in');
 		}
 		if (access === 'user' && who?.kind !== 'user') {
 			throw httpError(401, 'Sign in first.', 'not_signed_in');
@@ -347,6 +347,12 @@ export async function createApi(options: ApiOptions): Promise<Api> {
 		}
 	}
 
+	/** Records the tokens of one model request against the user's plan, once the answer has ended. */
+	function meterFor(user: User, raw: string, model: string) {
+		return (counted: Counted) => void store.addUsage(user.id, counted.promptTokens ?? Math.ceil(raw.length / 4), counted.outputTokens, model)
+			.catch(err => log(`${new Date().toISOString()} usage not recorded for user ${user.id}: ${(err as Error).message}`));
+	}
+
 	/** Starts a browser session; returns the Set-Cookie header for it. */
 	async function startWebSession(request: Request, info: ConnectionInfo, user: User): Promise<Record<string, string>> {
 		const token = await store.createSession(user.id, 'web', describeBrowser(request), webSessionTtl);
@@ -405,7 +411,7 @@ export async function createApi(options: ApiOptions): Promise<Api> {
 		route('GET', '/download/nexora.vsix', 'public', async () => {
 			const info = extensionInfo();
 			if (!info) {
-				throw httpError(404, 'The Nexora extension is not available for download on this server. Ask your administrator for nexora.vsix.');
+				throw httpError(404, 'The Arrow extension is not available for download on this server. Ask your administrator for nexora.vsix.');
 			}
 			const file = Readable.toWeb(createReadStream(options.extensionFile!)) as ReadableStream<Uint8Array>;
 			return new Response(file, {
@@ -463,7 +469,7 @@ export async function createApi(options: ApiOptions): Promise<Api> {
 			}
 			guard.succeed();
 			if (user.status !== 'active') {
-				throw httpError(403, 'Your Nexora account is disabled. Contact your administrator.', 'account_disabled');
+				throw httpError(403, 'Your Arrow account is disabled. Contact your administrator.', 'account_disabled');
 			}
 			return json(200, { user }, await startWebSession(request, info, user));
 		}),
@@ -481,7 +487,7 @@ export async function createApi(options: ApiOptions): Promise<Api> {
 				throw httpError(400, 'This sign-in link is incomplete. Start again from VS Code.');
 			}
 			if (input.redirect_uri && !isAllowedRedirect(input.redirect_uri)) {
-				throw httpError(400, 'This sign-in link points to an address Nexora does not send codes to. Start again from VS Code.');
+				throw httpError(400, 'This sign-in link points to an address Arrow does not send codes to. Start again from VS Code.');
 			}
 			const code = await store.createAuthCode(who.user.id, input.code_challenge, cleanText(input.label, 80) || 'VS Code');
 			let redirectTo = null;
@@ -504,7 +510,7 @@ export async function createApi(options: ApiOptions): Promise<Api> {
 			}
 			const user = await store.user(grant.userId);
 			if (!user || user.status !== 'active') {
-				throw httpError(403, 'Your Nexora account is disabled. Contact your administrator.', 'account_disabled');
+				throw httpError(403, 'Your Arrow account is disabled. Contact your administrator.', 'account_disabled');
 			}
 			const token = await store.createSession(user.id, 'vscode', grant.label, editorSessionTtl);
 			await store.audit(user, 'session.create', grant.label);
@@ -943,7 +949,22 @@ export async function createApi(options: ApiOptions): Promise<Api> {
 			api: { uptimeSeconds: Math.round((Date.now() - startedAt) / 1000), ...stats, auth: authMode !== 'off' || keys.size > 0 },
 			ai: await aiState(),
 		})),
-		route('GET', '/api/logs', 'admin', async ({ request, query }) => forward(request, `/nexora/logs?${query}`)),
+		// The web chat (/chat): a signed-in browser talks to the model it picks (the default if none), at the thinking level it picks. Same plan limits and usage
+		// counting as the editor; the conversations themselves stay in the browser.
+		route('POST', '/api/chat', 'user', async ({ request, who }) => {
+			await checkLimits(who.user);
+			const raw = await readBody(request);
+			const body = webChatBody(JSON.parse(raw || '{}'));
+			return forward(request, '/v1/chat/completions', body, meterFor(who.user, body, String(JSON.parse(body).model ?? '')));
+		}),
+		// The web chat's model picker: each model's id, and whether it is the default or already loaded (so it
+		// answers without a wait). Not the rest of /v1/models, such as where the files are on the server.
+		route('GET', '/api/chat/models', 'user', async () => {
+			const list = await aiJson('/v1/models').catch(err => { throw httpError(503, `The AI server is off or not reachable (${unreachable(err)}).`); });
+			const data = Array.isArray(list.data) ? list.data as { id?: unknown; nexora?: { default?: unknown; loaded?: unknown } }[] : [];
+			return json(200, { models: data.filter(m => typeof m.id === 'string').map(m => ({ id: m.id, default: m.nexora?.default === true, loaded: m.nexora?.loaded === true })) });
+		}),
+		route('GET', '/api/logs', 'admin',async ({ request, query }) => forward(request, `/nexora/logs?${query}`)),
 		route('POST', '/api/models/load', 'admin', async ({ request, who }) => {
 			const raw = await readBody(request, maxFormBytes);
 			await store.audit(adminUser(who), 'model.load', String(JSON.parse(raw || '{}').model ?? ''));
@@ -966,10 +987,7 @@ export async function createApi(options: ApiOptions): Promise<Api> {
 			}
 			const raw = await readBody(request);
 			const parsed = JSON.parse(raw || '{}'); // Reject malformed JSON here, with a clear 400.
-			const meter = who?.kind === 'user'
-				? (counted: Counted) => void store.addUsage(who.user.id, counted.promptTokens ?? Math.ceil(raw.length / 4), counted.outputTokens, String(parsed?.model ?? ''))
-					.catch(err => log(`${new Date().toISOString()} usage not recorded for user ${who.user.id}: ${(err as Error).message}`))
-				: undefined;
+			const meter = who?.kind === 'user' ? meterFor(who.user, raw, String(parsed?.model ?? '')) : undefined;
 			return forward(request, path, raw, meter);
 		}
 		for (const [method, pattern, access, handler] of routes) {
@@ -1031,4 +1049,52 @@ export function defaultSupervisorUrl(aiServerUrl: string): string {
 	} catch {
 		return 'http://127.0.0.1:8681';
 	}
+}
+
+/** Messages one web chat request may carry, and characters in all of them together. */
+const webChatMaxMessages = 200;
+const webChatMaxChars = 200_000;
+
+/**
+ * The body sent to the model for a web chat request, built from the browser's: plain text messages only, always
+ * streamed, on the AI server's default model (a browser cannot make the server switch models). Throws a 400 when
+ * the conversation is empty or too long.
+ */
+/** The thinking levels the web chat offers. The AI server passes the level to the model's chat template. */
+export const reasoningEfforts = ['off', 'low', 'high', 'xhigh'] as const;
+
+export function webChatBody(input: unknown): string {
+	const { messages, reasoning_effort: effort, model } = (input ?? {}) as { messages?: unknown; reasoning_effort?: unknown; model?: unknown };
+	if (model !== undefined && model !== null && (typeof model !== 'string' || !/^[\w.:/@+-]{1,200}$/.test(model))) {
+		throw httpError(400, 'model must be a model id.');
+	}
+	if (effort !== undefined && effort !== null && !reasoningEfforts.includes(effort as typeof reasoningEfforts[number])) {
+		throw httpError(400, `Thinking level must be one of ${reasoningEfforts.join(', ')}.`);
+	}
+	if (!Array.isArray(messages) || messages.length === 0) {
+		throw httpError(400, 'Send at least one message.');
+	}
+	if (messages.length > webChatMaxMessages) {
+		throw httpError(400, `A conversation can have at most ${webChatMaxMessages} messages. Start a new chat.`);
+	}
+	let chars = 0;
+	const clean = messages.map(m => {
+		const { role, content } = (m ?? {}) as { role?: unknown; content?: unknown };
+		if ((role !== 'user' && role !== 'assistant') || typeof content !== 'string') {
+			throw httpError(400, 'Each message needs a role (user or assistant) and text content.');
+		}
+		chars += content.length;
+		return { role, content };
+	});
+	if (chars > webChatMaxChars) {
+		throw httpError(400, 'This conversation is too long for the model. Start a new chat.');
+	}
+	if (clean[clean.length - 1].role !== 'user') {
+		throw httpError(400, 'The last message must be from the user.');
+	}
+	const system = {
+		role: 'system',
+		content: `You are Arrow, a helpful AI assistant. Answer clearly and accurately; use Markdown for formatting and fenced code blocks for code. Today is ${new Date().toISOString().slice(0, 10)}.`,
+	};
+	return JSON.stringify({ ...(model ? { model } : {}), messages: [system, ...clean], stream: true, ...(effort ? { reasoning_effort: effort } : {}) });
 }

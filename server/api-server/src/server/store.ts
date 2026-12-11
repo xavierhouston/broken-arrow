@@ -1,5 +1,5 @@
 /*---------------------------------------------------------------------------------------------
- *  Copyright (c) Nexora. All rights reserved.
+ *  Copyright (c) Arrow. All rights reserved.
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
@@ -143,7 +143,7 @@ export interface DatabaseOptions {
 	/**
 	 * Connect over TLS, checking the server's certificate against the system's CAs: for a MySQL elsewhere on the
 	 * network. Without it the password is protected with the server's RSA key, fetched when connecting, which is
-	 * safe only where nobody can sit between the two: on this machine or the Docker network, as Nexora runs it.
+	 * safe only where nobody can sit between the two: on this machine or the Docker network, as Arrow runs it.
 	 */
 	tls?: boolean;
 }
@@ -253,7 +253,7 @@ const migrations = [
 
 /** Plans created on first start. Admins edit them in the admin console. null means no limit. */
 const defaultPlans: PlanInput[] = [
-	{ id: 'free', name: 'Free', description: 'For trying Nexora out.', price: '', fiveHourTokens: 50_000, weeklyTokens: 300_000, sort: 0, isDefault: true },
+	{ id: 'free', name: 'Free', description: 'For trying Arrow out.', price: '', fiveHourTokens: 50_000, weeklyTokens: 300_000, sort: 0, isDefault: true },
 	{ id: 'pro', name: 'Pro', description: 'For everyday coding.', price: '', fiveHourTokens: 500_000, weeklyTokens: 3_000_000, sort: 1 },
 	{ id: 'max', name: 'Max', description: 'No usage limits.', price: '', fiveHourTokens: null, weeklyTokens: null, sort: 2 },
 ];

@@ -1,5 +1,5 @@
 @echo off
-rem Installs the Nexora API server (web pages, accounts, admin console on http://127.0.0.1:8679) as a scheduled task
+rem Installs the Arrow API server (web pages, accounts, admin console on http://127.0.0.1:8679) as a scheduled task
 rem (NexoraApiServer) that starts with Windows, natively, without Docker, and starts it now.
 rem Double-click it; it asks for administrator rights. Run it again after moving this folder or changing Node.js.
 rem   install-api-service.cmd             install or update, and start

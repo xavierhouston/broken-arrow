@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import ClientPage from '../client-page';
 
-export const metadata: Metadata = { title: 'Sign in · Nexora' };
+export const metadata: Metadata = { title: 'Sign in · Arrow' };
 
 /** Creating an account: the sign-in page in its sign-up mode (src/web/login.tsx). */
 export default function Page() {

@@ -1,7 +1,7 @@
-# Nexora API server for production, on a Linux server. Start with:
+# Arrow API server for production, on a Linux server. Start with:
 #   docker compose -f docker-compose.prod.yml up -d --build      (from this folder, with a .env next to it)
 #
-#   users' VS Code (Nexora extension) ──▶ api-server (Docker, :8679, accounts) ──▶ ai-server (same machine, native, GPU)
+#   users' VS Code (Arrow extension) ──▶ api-server (Docker, :8679, accounts) ──▶ ai-server (same machine, native, GPU)
 #
 # The AI server runs natively on the same machine (see deploy/nexora-ai.service) and listens on 127.0.0.1 only.
 # The container shares the host's network so it can reach it there; nothing else can.

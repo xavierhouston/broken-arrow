@@ -6,7 +6,7 @@ import type { AgentSettings } from './agent.ts';
 import type { AccountInfo, NexoraClient } from './client.ts';
 import { memoryFolder, MemoryStore } from './memory.ts';
 import { sessionsFolder, SessionStore, type SessionGroup, type StoredSession } from './sessionStore.ts';
-import type { EditorContext, Mode, SessionSummary, UsageWindowView } from './protocol.ts';
+import { defaultThinkingLevel, type EditorContext, type Mode, type SessionSummary, type ThinkingLevel, thinkingLevels, type UsageWindowView } from './protocol.ts';
 
 export const diffScheme = 'nexora-diff';
 const sessionsKey = 'nexora.sessions';
@@ -115,8 +115,9 @@ export class NexoraServices implements vscode.Disposable {
 		this.serverAuth = health.auth;
 		const kind = this.client.tokenKind;
 		const text = !health.ok
-			? health.engine === 'unreachable' ? 'Nexora server is not reachable'
-				: health.engine === 'unauthorized' ? (kind === 'account' ? 'Sign-in expired' : kind === 'apiKey' ? 'API key not accepted' : 'Sign in to use Nexora')
+			? health.engine === 'unreachable' ? 'Arrow server is not reachable'
+				: health.engine === 'unauthorized' ? (kind === 'account' ? 'Sign-in expired' : kind === 'apiKey' ? 'API key not accepted' : 'Sign in to use Arrow')
+				: health.engine === 'offline' ? 'The model server is not running'
 				: `Model engine: ${health.engine}`
 			: health.engine === 'loading' ? `Loading ${health.model ?? 'model'}…` : `${health.model ?? 'ready'}`;
 		const status: ServerStatus = { ok: health.ok, text, needsConnect: health.engine === 'unreachable', needsSignIn: health.engine === 'unauthorized' };
@@ -323,17 +324,17 @@ export class NexoraServices implements vscode.Disposable {
 		return store;
 	}
 
-	/** Opens MEMORY.md, the index of what Nexora remembers about this workspace. */
+	/** Opens MEMORY.md, the index of what Arrow remembers about this workspace. */
 	async openMemory(): Promise<void> {
 		const store = this.memory();
 		if (!store) {
-			void vscode.window.showInformationMessage(this.root() ? 'Nexora memory is turned off (setting nexora.memory.enabled).' : 'Open a folder first: Nexora keeps a memory per workspace folder.');
+			void vscode.window.showInformationMessage(this.root() ? 'Arrow memory is turned off (setting nexora.memory.enabled).' : 'Open a folder first: Arrow keeps a memory per workspace folder.');
 			return;
 		}
 		const index = await store.ensureIndex();
 		await vscode.window.showTextDocument(vscode.Uri.file(index), { preview: false });
 		const count = (await store.list()).length;
-		void vscode.window.showInformationMessage(`Nexora remembers ${count} thing${count === 1 ? '' : 's'} about this workspace. Edit or delete the files in this folder to change its memory.`, 'Reveal Folder').then(choice => {
+		void vscode.window.showInformationMessage(`Arrow remembers ${count} thing${count === 1 ? '' : 's'} about this workspace. Edit or delete the files in this folder to change its memory.`, 'Reveal Folder').then(choice => {
 			if (choice) {
 				void vscode.commands.executeCommand('revealFileInOS', vscode.Uri.file(index));
 			}
@@ -418,7 +419,7 @@ export class NexoraServices implements vscode.Disposable {
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${webview.cspSource}; img-src ${webview.cspSource} data:; script-src 'nonce-${nonce}';">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <link rel="stylesheet" href="${style}">
-<title>Nexora</title>
+<title>Arrow</title>
 </head>
 <body data-location="${location}">
 <div id="app"></div>
@@ -436,10 +437,17 @@ export function readSettings(): AgentSettings & { autoApproveEdits: boolean; pro
 		maxSteps: config.get<number>('maxSteps', 50),
 		commandTimeoutMs: config.get<number>('commandTimeoutSeconds', 120) * 1000,
 		autoApproveCommands: config.get<boolean>('autoApproveCommands', false),
+		thinking: readThinkingLevel(),
 		autoApproveEdits: config.get<boolean>('autoApproveEdits', false),
 		promptSuggestions: config.get<boolean>('promptSuggestions', true),
 		autoCompact: config.get<boolean>('autoCompact', true),
 	};
+}
+
+/** The nexora.thinkingLevel setting; the default level when it holds something else. */
+export function readThinkingLevel(): ThinkingLevel {
+	const value = vscode.workspace.getConfiguration('nexora').get<string>('thinkingLevel', defaultThinkingLevel);
+	return thinkingLevels.includes(value as ThinkingLevel) ? value as ThinkingLevel : defaultThinkingLevel;
 }
 
 /** Turns auto-compact on or off in the user settings; with no value it flips the current one. Returns the new value. */
@@ -452,7 +460,7 @@ export async function setAutoCompact(on?: boolean): Promise<boolean> {
 /** The notice shown after auto-compact is turned on or off. */
 export function autoCompactNotice(on: boolean): string {
 	return on
-		? 'Auto-compact is on: when the conversation nears the context window, Nexora summarizes it and continues.'
+		? 'Auto-compact is on: when the conversation nears the context window, Arrow summarizes it and continues.'
 		: 'Auto-compact is off: when the conversation nears the context window, the oldest messages are dropped instead. Run /compact to summarize it yourself.';
 }
 

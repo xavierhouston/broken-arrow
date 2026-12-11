@@ -2,7 +2,7 @@
 
 import DOMPurify from 'dompurify';
 import { marked } from 'marked';
-import type { ApprovalDecision, EditorContext, FromWebview, Mode, ModelOption, QueuedView, SessionSummary, ToolView, ToWebview, TranscriptItem, UsageWindowView } from '../src/protocol.ts';
+import { type ApprovalDecision, defaultThinkingLevel, type EditorContext, type FromWebview, type Mode, type ModelOption, type QueuedView, type SessionSummary, type ThinkingLevel, type ToolView, type ToWebview, type TranscriptItem, type UsageWindowView } from '../src/protocol.ts';
 
 declare function acquireVsCodeApi(): { postMessage(message: FromWebview): void; getState(): any; setState(state: any): void };
 const vscode = acquireVsCodeApi();
@@ -13,10 +13,10 @@ marked.setOptions({ gfm: true, breaks: false });
 // --- State -----------------------------------------------------------------------------------------
 
 const modes: { id: Mode; label: string; hint: string }[] = [
-	{ id: 'ask', label: 'Ask before edits', hint: 'Nexora asks before each file change' },
-	{ id: 'auto', label: 'Edit automatically', hint: 'Nexora changes files without asking' },
-	{ id: 'plan', label: 'Plan mode', hint: 'Nexora only reads and proposes a plan' },
-	{ id: 'full', label: 'Auto mode', hint: 'Nexora edits files and runs commands without asking, and stops only before risky actions' },
+	{ id: 'ask', label: 'Ask before edits', hint: 'Arrow asks before each file change' },
+	{ id: 'auto', label: 'Edit automatically', hint: 'Arrow changes files without asking' },
+	{ id: 'plan', label: 'Plan mode', hint: 'Arrow only reads and proposes a plan' },
+	{ id: 'full', label: 'Auto mode', hint: 'Arrow edits files and runs commands without asking, and stops only before risky actions' },
 ];
 
 const slashCommands = [
@@ -29,7 +29,7 @@ const slashCommands = [
 	{ name: '/history', detail: 'Show past conversations' },
 	{ name: '/tab', detail: 'Open a new chat in an editor tab' },
 	{ name: '/offload', detail: 'GPU expert offload: turn it on or off (admins)' },
-	{ name: '/memory', detail: 'Open what Nexora remembers about this workspace' },
+	{ name: '/memory', detail: 'Open what Arrow remembers about this workspace' },
 	{ name: '/compact', detail: 'Summarize the conversation to free up context. Add instructions to focus the summary' },
 	{ name: '/auto-compact', detail: 'Turn auto-compact on or off. Add on or off, or nothing to switch it' },
 ];
@@ -37,11 +37,20 @@ const slashCommands = [
 let busy = false;
 /** A guess at the next message, shown as ghost text while the input box is empty. */
 let suggestion: string | undefined;
-/** Messages sent while Nexora works; the extension delivers them at the agent's next step. */
+/** Messages sent while Arrow works; the extension delivers them at the agent's next step. */
 let queued: QueuedView[] = [];
 let mode: Mode = 'ask';
 let models: ModelOption[] = [];
 let currentModel = '';
+let thinking: ThinkingLevel = defaultThinkingLevel;
+
+/** The thinking levels as the picker shows them, with a tooltip each. */
+const thinkingOptions: [ThinkingLevel, string, string][] = [
+	['off', 'No thinking', 'Answers straight away'],
+	['low', 'Low thinking', 'A quick think before answering'],
+	['high', 'High thinking', 'Thinks it through before answering (default)'],
+	['xhigh', 'Extra high thinking', 'Thinks longest, for hard problems'],
+];
 let editorContext: EditorContext | undefined;
 let includeContext = true;
 /** Files attached to the message being written, as `path` or `path#L10-20`. Sent as @-references. */
@@ -64,7 +73,7 @@ const icons = {
 	close: '<svg viewBox="0 0 16 16" width="10" height="10"><path fill="none" stroke="currentColor" stroke-width="1.6" d="M4 4l8 8M12 4l-8 8"/></svg>',
 	eye: '<svg viewBox="0 0 16 16" width="12" height="12"><path fill="none" stroke="currentColor" stroke-width="1.2" d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8 12.1 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="1.8" fill="currentColor"/></svg>',
 	eyeOff: '<svg viewBox="0 0 16 16" width="12" height="12"><path fill="none" stroke="currentColor" stroke-width="1.2" d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8 12.1 12.5 8 12.5 1.5 8 1.5 8zM2.5 13.5l11-11"/></svg>',
-	nexora: '<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><defs><linearGradient id="nexoraFrame" x1="4" y1="4" x2="20" y2="20" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#22d3ee"/><stop offset="0.55" stop-color="#6366f1"/><stop offset="1" stop-color="#a855f7"/></linearGradient><linearGradient id="nexoraOrbit" x1="2" y1="16" x2="22" y2="8" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#d946ef"/><stop offset="1" stop-color="#22d3ee"/></linearGradient><linearGradient id="nexoraStar" x1="17" y1="2" x2="22" y2="7" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#f0abfc"/><stop offset="1" stop-color="#a855f7"/></linearGradient></defs><rect x="6" y="6" width="12" height="12" rx="3.5" stroke="url(#nexoraFrame)" stroke-width="2" transform="rotate(-38 12 12)"/><path d="M10.2 10.4 8.6 12l1.6 1.6M13.8 10.4l1.6 1.6-1.6 1.6M12.5 9.8l-1 4.4" stroke="#8b5cf6" stroke-width="1.5"/><path d="M3.4 14.2c-2.6 2.6 2.2 4.2 9 2.4s11.4-6 8.8-8" stroke="url(#nexoraOrbit)" stroke-width="1.4"/><path d="M19.5 1.6l.75 2.15 2.15.75-2.15.75-.75 2.15-.75-2.15-2.15-.75 2.15-.75z" fill="url(#nexoraStar)"/></svg>',
+	arrow: '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 24 24"><defs><linearGradient id="arrowEmptyGrad" x1="2.9" y1="5.68" x2="20.94" y2="18.57" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fa8100"/><stop offset="1" stop-color="#fa1001"/></linearGradient></defs><path fill="url(#arrowEmptyGrad)" fill-rule="evenodd" d="M12.00 -0.00 11.40 0.12 10.88 0.35 2.85 5.62 2.40 6.08 2.01 6.67 1.77 7.35 1.69 8.03 1.70 16.35 1.77 16.88 1.85 17.18 2.14 17.77 2.48 18.21 3.00 18.69 10.20 23.50 10.57 23.71 11.10 23.90 11.40 23.84 11.62 23.85 11.80 23.77 12.07 23.59 12.30 23.56 12.45 23.44 12.75 23.34 12.90 23.22 13.64 23.10 13.95 22.85 14.17 22.79 14.47 22.60 14.77 22.53 15.07 22.27 15.30 22.20 15.82 21.91 15.97 21.74 16.27 21.60 16.95 21.14 17.10 21.10 17.62 20.67 18.00 20.52 18.90 19.83 19.12 19.75 19.50 19.48 19.84 19.35 20.18 19.03 20.47 18.88 20.70 18.66 20.93 18.58 21.26 18.22 21.35 17.93 21.54 17.70 21.81 17.25 21.85 17.02 21.94 16.80 21.94 16.27 22.01 15.82 21.95 15.07 22.05 14.77 22.01 14.10 22.02 13.42 22.15 12.30 22.17 11.03 22.22 10.80 22.20 7.50 22.08 6.90 21.93 6.52 21.47 5.85 20.93 5.38 13.65 0.50 12.90 0.13 12.38 0.01ZM11.32 1.47 4.65 5.68 3.87 6.22 3.86 6.38 3.97 6.48 5.77 7.57 6.71 8.25 6.85 8.62 6.84 8.78 6.57 9.07 6.22 9.15 6.00 9.11 5.17 8.62 4.58 8.33 3.15 7.49 3.07 7.48 2.96 7.57 2.90 7.95 2.90 16.43 2.98 16.72 3.07 16.81 3.15 16.80 6.08 15.11 6.38 15.05 6.67 15.13 6.91 15.38 6.96 15.60 6.93 15.82 6.78 16.05 6.52 16.23 4.05 17.61 3.94 17.70 3.93 17.85 4.58 18.33 9.22 21.46 11.25 22.76 11.39 22.72 11.44 22.57 11.49 18.82 11.59 18.60 11.85 18.42 12.15 18.39 12.45 18.50 12.60 18.68 12.67 18.97 12.63 22.43 12.65 22.57 12.75 22.67 12.82 22.66 13.28 22.37 19.89 18.00 19.90 17.85 19.80 17.75 17.40 16.28 17.20 16.12 17.07 15.90 17.05 15.60 17.15 15.38 17.32 15.20 17.55 15.11 17.85 15.12 20.70 16.84 20.85 16.85 20.93 16.78 21.01 16.20 21.01 7.95 20.95 7.57 20.85 7.48 20.77 7.48 17.85 9.17 17.55 9.19 17.32 9.11 17.15 8.92 17.06 8.70 17.09 8.40 17.23 8.17 17.93 7.72 20.02 6.48 20.14 6.38 20.12 6.22 16.27 3.66 12.90 1.47 12.78 1.50 12.71 1.65 12.71 4.50 12.62 5.47 12.53 5.60 12.45 5.62 12.15 5.59 11.92 5.67 11.78 5.65 11.53 5.33 11.51 5.25 11.54 1.65 11.47 1.48ZM12.07 6.29 11.85 6.35 11.60 6.60 11.53 6.83 11.54 7.57 11.47 7.73 11.40 7.76 11.32 7.72 10.86 7.35 10.57 7.31 10.42 7.35 10.20 7.50 10.08 7.80 10.10 8.03 10.17 8.17 11.49 9.45 11.52 9.60 11.52 10.80 11.47 10.95 11.32 10.98 11.17 10.90 10.42 10.45 10.12 10.20 9.75 8.55 9.63 8.32 9.38 8.15 9.15 8.13 9.00 8.17 8.79 8.32 8.69 8.47 8.65 8.78 8.78 9.30 8.70 9.44 8.55 9.41 7.95 9.07 7.65 9.00 7.42 9.04 7.20 9.20 7.08 9.38 7.02 9.60 7.09 9.90 7.20 10.04 7.42 10.20 7.86 10.42 7.96 10.50 7.99 10.57 7.96 10.65 7.88 10.71 7.30 10.95 7.09 11.17 7.04 11.32 7.04 11.55 7.11 11.70 7.27 11.85 7.50 11.93 7.72 11.92 9.38 11.32 9.53 11.37 10.50 11.92 10.68 12.07 10.68 12.15 10.57 12.26 9.60 12.85 9.38 12.95 9.22 12.93 7.72 12.35 7.50 12.35 7.20 12.51 7.08 12.67 7.02 12.82 7.02 12.97 7.09 13.20 7.27 13.38 7.88 13.62 7.97 13.72 7.96 13.80 7.88 13.88 7.35 14.17 7.11 14.40 7.03 14.70 7.10 14.92 7.35 15.17 7.65 15.22 7.88 15.17 8.55 14.79 8.62 14.76 8.70 14.79 8.75 14.92 8.60 15.52 8.68 15.82 8.85 16.00 9.00 16.07 9.15 16.09 9.37 16.05 9.58 15.90 9.70 15.67 10.04 14.25 10.14 13.95 11.25 13.25 11.40 13.27 11.45 13.35 11.46 13.50 11.46 14.55 11.42 14.85 10.14 16.05 10.02 16.27 10.01 16.43 10.08 16.65 10.20 16.80 10.35 16.89 10.50 16.92 10.72 16.90 10.88 16.83 11.25 16.52 11.32 16.50 11.40 16.55 11.44 16.65 11.45 17.40 11.51 17.62 11.62 17.77 11.78 17.88 12.00 17.93 12.30 17.89 12.45 17.79 12.57 17.62 12.65 17.40 12.64 16.72 12.72 16.57 12.82 16.56 13.22 16.88 13.50 16.96 13.72 16.91 13.88 16.81 14.00 16.65 14.06 16.50 14.05 16.27 13.92 16.05 12.66 14.85 12.64 13.42 12.67 13.28 12.75 13.23 12.90 13.27 13.96 13.95 14.04 14.10 14.38 15.67 14.51 15.90 14.77 16.07 15.07 16.07 15.22 16.00 15.40 15.82 15.48 15.52 15.35 14.92 15.45 14.81 15.60 14.85 16.12 15.17 16.35 15.24 16.57 15.24 16.72 15.18 16.98 14.92 17.05 14.62 16.96 14.32 16.80 14.16 16.33 13.88 16.23 13.72 16.27 13.63 16.80 13.38 16.98 13.20 17.04 13.05 17.04 12.82 16.88 12.51 16.72 12.42 16.43 12.36 14.92 12.91 14.77 12.93 13.57 12.23 13.47 12.07 13.65 11.89 14.70 11.31 16.35 11.94 16.57 11.95 16.80 11.86 16.96 11.70 17.05 11.47 16.99 11.17 16.80 10.95 16.20 10.69 16.11 10.57 16.20 10.46 16.90 10.05 17.05 9.82 17.09 9.60 17.04 9.38 16.95 9.22 16.72 9.06 16.50 9.02 16.27 9.05 15.60 9.44 15.45 9.46 15.39 9.38 15.40 9.30 15.55 8.70 15.47 8.40 15.30 8.22 15.15 8.15 14.85 8.14 14.65 8.25 14.46 8.47 14.03 10.20 13.88 10.35 13.12 10.82 12.90 10.96 12.75 10.98 12.66 10.88 12.65 10.80 12.67 9.60 12.71 9.45 14.05 8.10 14.12 7.95 14.14 7.72 14.04 7.50 13.95 7.41 13.80 7.31 13.57 7.26 13.35 7.32 12.90 7.70 12.82 7.74 12.75 7.71 12.69 7.57 12.71 6.83 12.63 6.60 12.53 6.46 12.38 6.35Z"/></svg>',
 	modeAsk: '<svg viewBox="0 0 16 16" width="12" height="12"><path fill="none" stroke="currentColor" stroke-width="1.3" d="M3 13l1-3 7-7 2 2-7 7zM9.5 4.5l2 2"/></svg>',
 	modeAuto: '<svg viewBox="0 0 16 16" width="12" height="12"><path fill="currentColor" d="M2.5 3.5v9l5-4.5zM8.5 3.5v9l5-4.5z"/></svg>',
 	modeFull: '<svg viewBox="0 0 16 16" width="12" height="12"><path fill="currentColor" d="M9 1.5 3 9h4l-1 5.5L12 7H8z"/></svg>',
@@ -91,18 +100,19 @@ app.innerHTML = `
 <main id="messages" aria-live="polite"><div class="thread" id="thread"></div></main>
 <footer class="composer">
 	<div class="composer-inner">
-		<div class="working hidden" id="working"><span class="spinner" id="spinner" aria-hidden="true"><svg viewBox="0 0 24 16" width="24" height="16" fill="none" stroke-linecap="round" stroke-linejoin="round"><defs><linearGradient id="nexoraSpinGrad" x1="0" y1="0" x2="24" y2="0" gradientUnits="userSpaceOnUse" spreadMethod="reflect"><stop offset="0" stop-color="#22d3ee"/><stop offset="0.5" stop-color="#6366f1"/><stop offset="1" stop-color="#d946ef"/><animateTransform attributeName="gradientTransform" type="translate" from="0 0" to="48 0" dur="2.4s" repeatCount="indefinite"/></linearGradient><linearGradient id="nexoraSpinStar" x1="18" y1="0" x2="24" y2="6" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#f0abfc"/><stop offset="1" stop-color="#a855f7"/></linearGradient></defs><path class="spin-code" d="M6.5 4.5 3 8l3.5 3.5M11.6 3.5l-2 9M14.5 4.5 18 8l-3.5 3.5" stroke="url(#nexoraSpinGrad)" stroke-width="2"/><path class="spin-star" d="M21 .4l.7 1.9 1.9.7-1.9.7-.7 1.9-.7-1.9-1.9-.7 1.9-.7z" fill="url(#nexoraSpinStar)"/></svg></span><span class="working-verb" id="working-verb">Thinking</span><span class="working-meta" id="working-meta"></span></div>
+		<div class="working hidden" id="working"><span class="spinner" id="spinner" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18"><defs><linearGradient id="arrowSpinGrad" x1="2.9" y1="5.68" x2="20.94" y2="18.57" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fa8100"/><stop offset="1" stop-color="#fa1001"/></linearGradient></defs><path class="spin-hex" fill="url(#arrowSpinGrad)" fill-rule="evenodd" d="M11.32 1.47 4.65 5.68 3.87 6.22 3.86 6.38 3.97 6.48 5.77 7.57 6.71 8.25 6.85 8.62 6.84 8.78 6.57 9.07 6.22 9.15 6.00 9.11 5.17 8.62 4.58 8.33 3.15 7.49 3.07 7.48 2.96 7.57 2.90 7.95 2.90 16.43 2.98 16.72 3.07 16.81 3.15 16.80 6.08 15.11 6.38 15.05 6.67 15.13 6.91 15.38 6.96 15.60 6.93 15.82 6.78 16.05 6.52 16.23 4.05 17.61 3.94 17.70 3.93 17.85 4.58 18.33 9.22 21.46 11.25 22.76 11.39 22.72 11.44 22.57 11.49 18.82 11.59 18.60 11.85 18.42 12.15 18.39 12.45 18.50 12.60 18.68 12.67 18.97 12.63 22.43 12.65 22.57 12.75 22.67 12.82 22.66 13.28 22.37 19.89 18.00 19.90 17.85 19.80 17.75 17.40 16.28 17.20 16.12 17.07 15.90 17.05 15.60 17.15 15.38 17.32 15.20 17.55 15.11 17.85 15.12 20.70 16.84 20.85 16.85 20.93 16.78 21.01 16.20 21.01 7.95 20.95 7.57 20.85 7.48 20.77 7.48 17.85 9.17 17.55 9.19 17.32 9.11 17.15 8.92 17.06 8.70 17.09 8.40 17.23 8.17 17.93 7.72 20.02 6.48 20.14 6.38 20.12 6.22 16.27 3.66 12.90 1.47 12.78 1.50 12.71 1.65 12.71 4.50 12.62 5.47 12.53 5.60 12.45 5.62 12.15 5.59 11.92 5.67 11.78 5.65 11.53 5.33 11.51 5.25 11.54 1.65 11.47 1.48ZM12.00 -0.00 11.40 0.12 10.88 0.35 2.85 5.62 2.40 6.08 2.01 6.67 1.77 7.35 1.69 8.03 1.70 16.35 1.77 16.88 1.85 17.18 2.14 17.77 2.48 18.21 3.00 18.69 10.20 23.50 10.57 23.71 11.10 23.90 11.40 23.84 11.62 23.85 11.80 23.77 12.07 23.59 12.30 23.56 12.45 23.44 12.75 23.34 12.90 23.22 13.64 23.10 13.95 22.85 14.17 22.79 14.47 22.60 14.77 22.53 15.07 22.27 15.30 22.20 15.82 21.91 15.97 21.74 16.27 21.60 16.95 21.14 17.10 21.10 17.62 20.67 18.00 20.52 18.90 19.83 19.12 19.75 19.50 19.48 19.84 19.35 20.18 19.03 20.47 18.88 20.70 18.66 20.93 18.58 21.26 18.22 21.35 17.93 21.54 17.70 21.81 17.25 21.85 17.02 21.94 16.80 21.94 16.27 22.01 15.82 21.95 15.07 22.05 14.77 22.01 14.10 22.02 13.42 22.15 12.30 22.17 11.03 22.22 10.80 22.20 7.50 22.08 6.90 21.93 6.52 21.47 5.85 20.93 5.38 13.65 0.50 12.90 0.13 12.38 0.01Z"/><path class="spin-flake" fill="url(#arrowSpinGrad)" d="M12.07 6.29 11.85 6.35 11.60 6.60 11.53 6.83 11.54 7.57 11.47 7.73 11.40 7.76 11.32 7.72 10.86 7.35 10.57 7.31 10.42 7.35 10.20 7.50 10.08 7.80 10.10 8.03 10.17 8.17 11.49 9.45 11.52 9.60 11.52 10.80 11.47 10.95 11.32 10.98 11.17 10.90 10.42 10.45 10.12 10.20 9.75 8.55 9.63 8.32 9.38 8.15 9.15 8.13 9.00 8.17 8.79 8.32 8.69 8.47 8.65 8.78 8.78 9.30 8.70 9.44 8.55 9.41 7.95 9.07 7.65 9.00 7.42 9.04 7.20 9.20 7.08 9.38 7.02 9.60 7.09 9.90 7.20 10.04 7.42 10.20 7.86 10.42 7.96 10.50 7.99 10.57 7.96 10.65 7.88 10.71 7.30 10.95 7.09 11.17 7.04 11.32 7.04 11.55 7.11 11.70 7.27 11.85 7.50 11.93 7.72 11.92 9.38 11.32 9.53 11.37 10.50 11.92 10.68 12.07 10.68 12.15 10.57 12.26 9.60 12.85 9.38 12.95 9.22 12.93 7.72 12.35 7.50 12.35 7.20 12.51 7.08 12.67 7.02 12.82 7.02 12.97 7.09 13.20 7.27 13.38 7.88 13.62 7.97 13.72 7.96 13.80 7.88 13.88 7.35 14.17 7.11 14.40 7.03 14.70 7.10 14.92 7.35 15.17 7.65 15.22 7.88 15.17 8.55 14.79 8.62 14.76 8.70 14.79 8.75 14.92 8.60 15.52 8.68 15.82 8.85 16.00 9.00 16.07 9.15 16.09 9.37 16.05 9.58 15.90 9.70 15.67 10.04 14.25 10.14 13.95 11.25 13.25 11.40 13.27 11.45 13.35 11.46 13.50 11.46 14.55 11.42 14.85 10.14 16.05 10.02 16.27 10.01 16.43 10.08 16.65 10.20 16.80 10.35 16.89 10.50 16.92 10.72 16.90 10.88 16.83 11.25 16.52 11.32 16.50 11.40 16.55 11.44 16.65 11.45 17.40 11.51 17.62 11.62 17.77 11.78 17.88 12.00 17.93 12.30 17.89 12.45 17.79 12.57 17.62 12.65 17.40 12.64 16.72 12.72 16.57 12.82 16.56 13.22 16.88 13.50 16.96 13.72 16.91 13.88 16.81 14.00 16.65 14.06 16.50 14.05 16.27 13.92 16.05 12.66 14.85 12.64 13.42 12.67 13.28 12.75 13.23 12.90 13.27 13.96 13.95 14.04 14.10 14.38 15.67 14.51 15.90 14.77 16.07 15.07 16.07 15.22 16.00 15.40 15.82 15.48 15.52 15.35 14.92 15.45 14.81 15.60 14.85 16.12 15.17 16.35 15.24 16.57 15.24 16.72 15.18 16.98 14.92 17.05 14.62 16.96 14.32 16.80 14.16 16.33 13.88 16.23 13.72 16.27 13.63 16.80 13.38 16.98 13.20 17.04 13.05 17.04 12.82 16.88 12.51 16.72 12.42 16.43 12.36 14.92 12.91 14.77 12.93 13.57 12.23 13.47 12.07 13.65 11.89 14.70 11.31 16.35 11.94 16.57 11.95 16.80 11.86 16.96 11.70 17.05 11.47 16.99 11.17 16.80 10.95 16.20 10.69 16.11 10.57 16.20 10.46 16.90 10.05 17.05 9.82 17.09 9.60 17.04 9.38 16.95 9.22 16.72 9.06 16.50 9.02 16.27 9.05 15.60 9.44 15.45 9.46 15.39 9.38 15.40 9.30 15.55 8.70 15.47 8.40 15.30 8.22 15.15 8.15 14.85 8.14 14.65 8.25 14.46 8.47 14.03 10.20 13.88 10.35 13.12 10.82 12.90 10.96 12.75 10.98 12.66 10.88 12.65 10.80 12.67 9.60 12.71 9.45 14.05 8.10 14.12 7.95 14.14 7.72 14.04 7.50 13.95 7.41 13.80 7.31 13.57 7.26 13.35 7.32 12.90 7.70 12.82 7.74 12.75 7.71 12.69 7.57 12.71 6.83 12.63 6.60 12.53 6.46 12.38 6.35Z"/></svg></span><span class="working-verb" id="working-verb">Thinking</span><span class="working-meta" id="working-meta"></span></div>
 		<div class="queue hidden" id="queue" aria-label="Queued messages"></div>
 		<div class="popup hidden" id="popup" role="listbox"></div>
 		<div class="mode-menu hidden" id="mode-menu" role="menu" aria-label="Mode"></div>
 		<div class="input-box" id="input-box">
 			<div class="attachments hidden" id="attachments" aria-label="Attached files"></div>
-			<textarea id="input" rows="1" placeholder="Ask Nexora to edit, explain or fix code…"></textarea>
+			<textarea id="input" rows="1" placeholder="Ask Arrow to edit, explain or fix code…"></textarea>
 			<div class="toolbar">
 				<button class="mode-button" id="mode-button" title="Choose a mode (Shift+Tab to switch)" aria-haspopup="menu" aria-expanded="false"></button>
 				<span class="context-row" id="context-row"></span>
 				<span class="spacer"></span>
 				<span class="suggestion-hint hidden" id="suggestion-hint"><kbd>Tab</kbd> to accept</span>
+				<span class="model-picker thinking-picker"><select id="thinking-select" title="Thinking level: how long Arrow thinks before it answers"></select><span class="model-caret">${icons.chevron}</span></span>
 				<span class="model-picker"><select id="model-select" title="Model"></select><span class="model-caret">${icons.chevron}</span></span>
 				<button class="tool-button" id="at-button" title="Add a file (@)">@</button>
 				<button class="tool-button" id="slash-button" title="Commands (/)">/</button>
@@ -120,6 +130,13 @@ const input = $<HTMLTextAreaElement>('input');
 const sendButton = $<HTMLButtonElement>('send-button');
 const modeButton = $<HTMLButtonElement>('mode-button');
 const modelSelect = $<HTMLSelectElement>('model-select');
+const thinkingSelect = $<HTMLSelectElement>('thinking-select');
+for (const [value, label, hint] of thinkingOptions) {
+	const option = el('option', undefined, label);
+	option.value = value;
+	option.title = hint;
+	thinkingSelect.append(option);
+}
 const contextRow = $('context-row');
 const attachmentRow = $('attachments');
 const popup = $('popup');
@@ -314,7 +331,7 @@ function clearEmptyState(): void {
 function showEmptyState(): void {
 	thread.innerHTML = '';
 	const empty = el('div', 'empty');
-	empty.innerHTML = `<div class="empty-logo">${icons.nexora}</div><div class="empty-title">What can Nexora do for you?</div>`;
+	empty.innerHTML = `<div class="empty-logo">${icons.arrow}</div><div class="empty-title">What can Arrow do for you?</div>`;
 	const tips = el('div', 'empty-tips');
 	const tipList: [string[], string, string?][] = [
 		[['@'], 'Add a file', 'at-button'],
@@ -591,7 +608,7 @@ function renderApproval(tool: ToolView): HTMLElement {
 	const choices: { decision: ApprovalDecision; label: string }[] = [
 		{ decision: 'allow', label: 'Yes' },
 		{ decision: 'always', label: tool.approval!.alwaysLabel },
-		{ decision: 'deny', label: 'No, and tell Nexora what to do differently (Esc)' },
+		{ decision: 'deny', label: 'No, and tell Arrow what to do differently (Esc)' },
 	];
 	const options = choices.map((choice, i) => {
 		const option = el('button', 'approval-option');
@@ -660,7 +677,7 @@ function setWorkingVerb(verb: string): void {
 	$('working-verb').textContent = verb;
 }
 
-/** While Nexora works the button stops it, or queues the message once there is text to send. */
+/** While Arrow works the button stops it, or queues the message once there is text to send. */
 function renderSendButton(): void {
 	renderSuggestion();
 	const stop = busy && !input.value.trim() && attachments.length === 0;
@@ -670,11 +687,11 @@ function renderSendButton(): void {
 	}
 	sendButton.dataset.state = state;
 	sendButton.innerHTML = stop ? icons.stop : icons.send;
-	sendButton.title = stop ? 'Stop (Esc)' : busy ? 'Queue message (Enter): Nexora reads it at its next step' : 'Send (Enter)';
+	sendButton.title = stop ? 'Stop (Esc)' : busy ? 'Queue message (Enter): Arrow reads it at its next step' : 'Send (Enter)';
 	sendButton.classList.toggle('stop', stop);
 }
 
-/** Whether the suggestion is shown: the box is empty and Nexora is not working. */
+/** Whether the suggestion is shown: the box is empty and Arrow is not working. */
 function suggestionShown(): boolean {
 	return !!suggestion && !busy && !input.value && attachments.length === 0;
 }
@@ -682,7 +699,7 @@ function suggestionShown(): boolean {
 /** Shows the suggestion as the input box's placeholder, with a hint to take it. */
 function renderSuggestion(): void {
 	const shown = suggestionShown();
-	input.placeholder = shown ? suggestion! : busy ? 'Queue another message…' : 'Ask Nexora to edit, explain or fix code…';
+	input.placeholder = shown ? suggestion! : busy ? 'Queue another message…' : 'Ask Arrow to edit, explain or fix code…';
 	$('suggestion-hint').classList.toggle('hidden', !shown);
 	$('input-box').classList.toggle('has-suggestion', shown);
 }
@@ -707,7 +724,7 @@ function renderQueue(): void {
 		return;
 	}
 	const heading = el('div', 'queue-heading');
-	heading.append(el('span', undefined, `Queued · Nexora reads ${queued.length === 1 ? 'it' : 'them'} at its next step`), el('span', 'spacer'), el('kbd', undefined, '↑'), ' to edit');
+	heading.append(el('span', undefined, `Queued · Arrow reads ${queued.length === 1 ? 'it' : 'them'} at its next step`), el('span', 'spacer'), el('kbd', undefined, '↑'), ' to edit');
 	queueList.append(heading);
 	for (const item of queued) {
 		const row = el('div', 'queue-item');
@@ -777,7 +794,7 @@ function renderContext(): void {
 		return;
 	}
 	const chip = el('button', `chip${includeContext ? '' : ' excluded'}`);
-	chip.title = includeContext ? 'Nexora will see this. Click to leave it out.' : 'Left out. Click to include it.';
+	chip.title = includeContext ? 'Arrow will see this. Click to leave it out.' : 'Left out. Click to include it.';
 	chip.innerHTML = includeContext ? icons.eye : icons.eyeOff;
 	chip.append(` ${contextLabel(editorContext)}`);
 	chip.title = `${editorContext.path}${editorContext.startLine ? ` (selected lines)` : ''}. ${chip.title}`;
@@ -885,6 +902,11 @@ function setMode(next: Mode): void {
 	send({ type: 'setMode', mode });
 }
 
+function renderThinking(): void {
+	thinkingSelect.value = thinking;
+	thinkingSelect.parentElement!.classList.toggle('off', thinking === 'off');
+}
+
 function renderModels(): void {
 	modelSelect.innerHTML = '';
 	const defaultModel = models.find(m => m.isDefault);
@@ -925,7 +947,7 @@ function submit(): void {
 	promptHistory.splice(50);
 	vscode.setState({ ...vscode.getState(), promptHistory });
 	historyIndex = -1;
-	// While Nexora works this queues the message; the extension shows it in the queue.
+	// While Arrow works this queues the message; the extension shows it in the queue.
 	send({ type: 'send', text, includeContext });
 	suggestion = undefined;
 	input.value = '';
@@ -1213,6 +1235,11 @@ modelSelect.addEventListener('change', () => {
 	currentModel = modelSelect.value;
 	send({ type: 'setModel', model: currentModel });
 });
+thinkingSelect.addEventListener('change', () => {
+	thinking = thinkingSelect.value as ThinkingLevel;
+	renderThinking();
+	send({ type: 'setThinking', thinking });
+});
 $('session-button').addEventListener('click', event => {
 	event.stopPropagation();
 	toggleHistory();
@@ -1321,14 +1348,20 @@ window.addEventListener('message', (event: MessageEvent<ToWebview>) => {
 			models = message.models;
 			currentModel = message.model;
 			mode = message.mode;
+			thinking = message.thinking;
 			renderModels();
 			renderMode();
+			renderThinking();
+			break;
+		case 'thinking':
+			thinking = message.thinking;
+			renderThinking();
 			break;
 		case 'server': {
 			const server = $('server');
 			server.classList.toggle('ok', message.ok);
 			server.classList.toggle('bad', !message.ok);
-			server.title = message.ok ? `Nexora server: ${message.text}` : `${message.text}. Start the AI server and the API server.`;
+			server.title = message.ok ? `Arrow server: ${message.text}` : `${message.text}. Start the AI server and the API server.`;
 			break;
 		}
 		case 'busy':

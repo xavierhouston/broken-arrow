@@ -1,5 +1,5 @@
 /**
- * Server address and how Nexora signs in to it: an account (signed in through the browser, see auth.ts) or an API
+ * Server address and how Arrow signs in to it: an account (signed in through the browser, see auth.ts) or an API
  * key. Both live in VS Code's secret storage, not in settings.json.
  */
 
@@ -111,7 +111,7 @@ export class Credentials implements vscode.Disposable {
 export async function askServerAddress(credentials: Credentials, title: string): Promise<string | undefined> {
 	const url = await vscode.window.showInputBox({
 		title,
-		prompt: 'Address of the Nexora server, from your administrator',
+		prompt: 'Address of the Arrow server, from your administrator',
 		value: credentials.url,
 		placeHolder: 'https://nexora.example.com',
 		ignoreFocusOut: true,
@@ -132,7 +132,7 @@ export async function askServerAddress(credentials: Credentials, title: string):
 	const local = host === 'localhost' || host === '127.0.0.1' || host === '::1' || host === '[::1]';
 	if (!local && address.startsWith('http:')) {
 		const answer = await vscode.window.showWarningMessage(
-			'This address uses http://, so your sign-in and the code Nexora sends to the model travel unencrypted. Ask your administrator for an https:// address if one exists.',
+			'This address uses http://, so your sign-in and the code Arrow sends to the model travel unencrypted. Ask your administrator for an https:// address if one exists.',
 			{ modal: true },
 			'Connect Anyway',
 		);
@@ -145,17 +145,17 @@ export async function askServerAddress(credentials: Credentials, title: string):
 
 /** Asks for the server address and how to sign in to it: an account (browser sign-in) or an API key. */
 export async function connectToServer(credentials: Credentials, client: NexoraClient, signIn: () => Promise<unknown>, onSaved: () => Promise<unknown>): Promise<void> {
-	const address = await askServerAddress(credentials, 'Connect to Nexora Server (1/2)');
+	const address = await askServerAddress(credentials, 'Connect to Arrow Server (1/2)');
 	if (address === undefined) {
 		return;
 	}
 	type Choice = vscode.QuickPickItem & { id: 'signIn' | 'apiKey' | 'none' };
 	const items: Choice[] = [
-		{ id: 'signIn', label: '$(account) Sign in with your Nexora account', description: 'Recommended', detail: 'Opens your browser to sign in or create an account.' },
+		{ id: 'signIn', label: '$(account) Sign in with your Arrow account', description: 'Recommended', detail: 'Opens your browser to sign in or create an account.' },
 		{ id: 'apiKey', label: '$(key) Use an API key', detail: 'A key your administrator gave you.' },
 		{ id: 'none', label: '$(circle-slash) No sign-in', detail: 'For a server that lets anyone use the model, e.g. one on this PC with NEXORA_AUTH=off.' },
 	];
-	const choice = await vscode.window.showQuickPick(items, { title: 'Connect to Nexora Server (2/2)', placeHolder: 'How do you sign in to this server?', ignoreFocusOut: true });
+	const choice = await vscode.window.showQuickPick(items, { title: 'Connect to Arrow Server (2/2)', placeHolder: 'How do you sign in to this server?', ignoreFocusOut: true });
 	if (!choice) {
 		return;
 	}
@@ -186,15 +186,15 @@ export async function connectToServer(credentials: Credentials, client: NexoraCl
 	await onSaved();
 	const health = await client.health();
 	if (health.ok) {
-		void vscode.window.showInformationMessage(`Connected to the Nexora server at ${address}. Model: ${health.model ?? 'loading'}.`);
+		void vscode.window.showInformationMessage(`Connected to the Arrow server at ${address}. Model: ${health.model ?? 'loading'}.`);
 	} else if (health.engine === 'unauthorized') {
-		void vscode.window.showErrorMessage(choice.id === 'apiKey' ? 'The Nexora server did not accept that API key.' : 'This Nexora server needs you to sign in.', 'Sign In').then(answer => {
+		void vscode.window.showErrorMessage(choice.id === 'apiKey' ? 'The Arrow server did not accept that API key.' : 'This Arrow server needs you to sign in.', 'Sign In').then(answer => {
 			if (answer) {
 				void signIn();
 			}
 		});
 	} else if (health.engine === 'unreachable') {
-		void vscode.window.showErrorMessage(`Cannot reach an Nexora server at ${address}. Check the address, and that you are on the right network or VPN.`, 'Try Again').then(answer => {
+		void vscode.window.showErrorMessage(`Cannot reach an Arrow server at ${address}. Check the address, and that you are on the right network or VPN.`, 'Try Again').then(answer => {
 			if (answer) {
 				void connectToServer(credentials, client, signIn, onSaved);
 			}

@@ -1,5 +1,5 @@
 :root {
-	--nexora-accent: #1fa595;
+	--arrow-accent: #fc550e;
 	--radius: 8px;
 	--muted: var(--vscode-descriptionForeground);
 	--border: var(--vscode-widget-border, var(--vscode-panel-border, rgba(128, 128, 128, 0.35)));
@@ -220,7 +220,7 @@ main {
 	color: var(--muted);
 }
 
-.empty-logo { color: var(--nexora-accent); margin-bottom: 12px; }
+.empty-logo { color: var(--arrow-accent); margin-bottom: 12px; }
 .empty-title { font-size: 1.3em; font-weight: 600; color: var(--vscode-foreground); margin-bottom: 14px; }
 .empty-tips {
 	display: grid;
@@ -582,7 +582,7 @@ button.empty-tip:hover { background: var(--vscode-list-hoverBackground); color: 
 .approval {
 	margin: 8px 0 4px;
 	padding: 10px 12px;
-	border: 1px solid var(--nexora-accent);
+	border: 1px solid var(--arrow-accent);
 	border-radius: var(--radius);
 	background: var(--vscode-editorWidget-background);
 }
@@ -650,34 +650,36 @@ button.empty-tip:hover { background: var(--vscode-list-hoverBackground); color: 
 	font-size: 12px;
 }
 
-/* The icon in small: a gradient </> with its sparkle twinkling */
-.spinner { flex: none; display: inline-flex; width: 24px; height: 16px; }
-.spinner svg { overflow: visible; filter: drop-shadow(0 0 2px rgba(139, 92, 246, 0.55)); }
-.spin-code { animation: nexora-breathe 1.6s ease-in-out infinite; }
-.spin-star { transform-box: fill-box; transform-origin: center; animation: nexora-twinkle 1.6s ease-in-out infinite; }
-@keyframes nexora-breathe { 0%, 100% { opacity: 0.8; } 50% { opacity: 1; } }
-@keyframes nexora-twinkle {
-	0%, 100% { transform: scale(0.55) rotate(0deg); opacity: 0.55; }
-	50% { transform: scale(1.15) rotate(90deg); opacity: 1; }
+/* The Arrow logo, animated while Arrow works: the snowflake turns a sixth of a turn at a time (it has six arms, so
+   each step lands on the same shape) and the hexagon brightens as it turns. */
+.spinner { flex: none; display: inline-flex; width: 18px; height: 18px; }
+.spinner svg { overflow: visible; }
+.spin-flake {
+	transform-box: view-box;
+	transform-origin: 12.05px 12.11px;
+	animation: arrow-turn 1.4s cubic-bezier(0.65, 0, 0.35, 1) infinite;
 }
+.spin-hex { animation: arrow-glow 1.4s ease-in-out infinite; }
+@keyframes arrow-turn { from { transform: rotate(0deg); } to { transform: rotate(60deg); } }
+@keyframes arrow-glow { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
 .working-verb {
-	--nexora-grad: #22d3ee, #6366f1, #a855f7, #d946ef, #a855f7, #6366f1, #22d3ee;
+	--arrow-grad: #fc550e, #ff7a3d, #ffa46e, #ff7a3d, #fc550e;
 	font-weight: 600;
-	background: linear-gradient(90deg, var(--nexora-grad));
+	background: linear-gradient(90deg, var(--arrow-grad));
 	background-size: 200% 100%;
 	-webkit-background-clip: text;
 	background-clip: text;
 	color: transparent;
-	animation: nexora-shimmer 2.4s linear infinite;
+	animation: arrow-shimmer 2.4s linear infinite;
 }
-body.vscode-light .working-verb { --nexora-grad: #0891b2, #4f46e5, #9333ea, #c026d3, #9333ea, #4f46e5, #0891b2; }
-@keyframes nexora-shimmer { from { background-position: 0% 0; } to { background-position: -200% 0; } }
+body.vscode-light .working-verb { --arrow-grad: #c2410c, #e8500c, #fc6d25, #e8500c, #c2410c; }
+@keyframes arrow-shimmer { from { background-position: 0% 0; } to { background-position: -200% 0; } }
 @media (prefers-reduced-motion: reduce) {
-	.spin-code, .spin-star, .working-verb { animation: none; }
+	.spin-flake, .spin-hex, .working-verb { animation: none; }
 }
 .working-meta { color: var(--muted); }
 
-/* Messages queued while Nexora works, above the input box */
+/* Messages queued while Arrow works, above the input box */
 
 .queue {
 	display: flex;
@@ -702,7 +704,7 @@ body.vscode-light .working-verb { --nexora-grad: #0891b2, #4f46e5, #9333ea, #c02
 	align-items: flex-start;
 	gap: 6px;
 	padding: 4px 4px 4px 10px;
-	border-left: 2px solid var(--nexora-accent);
+	border-left: 2px solid var(--arrow-accent);
 	border-radius: 4px;
 	background: var(--subtle);
 	color: var(--muted);
@@ -813,7 +815,7 @@ textarea::placeholder { color: var(--vscode-input-placeholderForeground); }
 }
 
 .mode-button:hover { background: var(--vscode-toolbar-hoverBackground); color: var(--vscode-foreground); }
-.mode-button[data-mode="auto"] { color: var(--nexora-accent); border-color: color-mix(in srgb, var(--nexora-accent) 60%, transparent); }
+.mode-button[data-mode="auto"] { color: var(--arrow-accent); border-color: color-mix(in srgb, var(--arrow-accent) 60%, transparent); }
 .mode-button[data-mode="full"] { color: var(--vscode-editorWarning-foreground, #cca700); border-color: color-mix(in srgb, currentColor 60%, transparent); }
 .mode-button[data-mode="plan"] { color: var(--vscode-charts-purple, #a371f7); border-color: color-mix(in srgb, currentColor 60%, transparent); }
 
@@ -856,6 +858,7 @@ textarea::placeholder { color: var(--vscode-input-placeholderForeground); }
 }
 
 .model-picker:hover { color: var(--vscode-foreground); }
+.thinking-picker.off { opacity: 0.7; }
 
 select {
 	appearance: none;
@@ -902,7 +905,7 @@ select option { background: var(--vscode-dropdown-background); color: var(--vsco
 	margin-left: 2px;
 	border-radius: 50%;
 	color: #fff;
-	background: var(--nexora-accent);
+	background: var(--arrow-accent);
 }
 
 .send-button:hover { filter: brightness(1.1); }
@@ -911,6 +914,7 @@ select option { background: var(--vscode-dropdown-background); color: var(--vsco
 /* Narrow side bar: keep the toolbar on one line */
 @media (max-width: 330px) {
 	.model-picker { display: none; }
+	.thinking-picker { display: inline-flex; }
 	.mode-button .mode-label { display: none; }
 }
 
@@ -949,14 +953,14 @@ select option { background: var(--vscode-dropdown-background); color: var(--vsco
 
 .mode-item.selected { background: var(--vscode-list-hoverBackground); }
 .mode-item-icon { flex: none; display: inline-flex; margin-top: 2px; color: var(--muted); }
-.mode-item[data-mode="auto"] .mode-item-icon { color: var(--nexora-accent); }
+.mode-item[data-mode="auto"] .mode-item-icon { color: var(--arrow-accent); }
 .mode-item[data-mode="full"] .mode-item-icon { color: var(--vscode-editorWarning-foreground, #cca700); }
 .mode-item[data-mode="plan"] .mode-item-icon { color: var(--vscode-charts-purple, #a371f7); }
 .mode-item-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .mode-item-label { font-size: 12px; }
 .mode-item[aria-checked="true"] .mode-item-label { font-weight: 600; }
 .mode-item-hint { font-size: 11px; color: var(--muted); line-height: 1.35; }
-.mode-item-check { flex: none; width: 12px; display: inline-flex; margin-top: 2px; color: var(--nexora-accent); }
+.mode-item-check { flex: none; width: 12px; display: inline-flex; margin-top: 2px; color: var(--arrow-accent); }
 .mode-item-key { flex: none; font-family: var(--mono); font-size: 10px; color: var(--muted); margin-top: 2px; }
 
 /* @ and / pop-up */

@@ -4,12 +4,7 @@
 // Dressed in the landing page's dark neon look (lib/neon.tsx), like the customer portal, and kept still: no 3D scenes or animation.
 
 import { keyframes } from '@emotion/react';
-import PlayArrow from '@mui/icons-material/PlayArrow';
-import PowerSettingsNew from '@mui/icons-material/PowerSettingsNew';
-import Refresh from '@mui/icons-material/Refresh';
-import RestartAlt from '@mui/icons-material/RestartAlt';
-import Search from '@mui/icons-material/Search';
-import StopCircleOutlined from '@mui/icons-material/StopCircleOutlined';
+import { PlayIcon, PowerIcon, RefreshIcon, RestartIcon, SearchIcon, StopCircleIcon } from './lib/icons';
 import Alert from '@mui/material/Alert';
 import Badge from '@mui/material/Badge';
 import Box from '@mui/material/Box';
@@ -131,9 +126,8 @@ function AdminPage() {
 		<>
 			<Backdrop fixed reducedMotion />
 			<Box sx={{ position: 'relative', zIndex: 1 }}>
-				<TopBar home="/" admin email={me?.email}>
-					<Link href="/" variant="body2" underline="hover" sx={{ display: { xs: 'none', sm: 'inline' } }}>Nexora home</Link>
-					<Link href="/account" variant="body2" underline="hover">Your account</Link>
+				<TopBar home="/" admin email={me?.email} isAdmin={me?.role === 'admin'}>
+					<Link href="/" variant="body2" underline="hover" sx={{ display: { xs: 'none', sm: 'inline' } }}>Arrow home</Link>
 				</TopBar>
 				{error && <Box sx={{ p: 3 }}><Alert severity="error">{error.message}</Alert></Box>}
 				{!me && !error && <Loading />}
@@ -240,7 +234,7 @@ function Overview() {
 
 	return (
 		<>
-			<PageHead title={<>Server <GradientText still>overview</GradientText></>} subtitle="How Nexora is being used on this server." />
+			<PageHead title={<>Server <GradientText still>overview</GradientText></>} subtitle="How Arrow is being used on this server." />
 			<Columns min={170} gap={1.5}>
 				<StatTile label="Users" value={<GradientText still>{data.users.total}</GradientText>} sub={`${data.users.newWeek} new this week · ${plural(data.users.admins, 'admin')}`} />
 				<StatTile label="Active this week" value={<GradientText still>{data.users.activeWeek}</GradientText>} sub={`${data.users.disabled} disabled`} />
@@ -416,7 +410,7 @@ function Users() {
 				<Button variant="contained" onClick={addUser}>Add user</Button>
 			</PageHead>
 			<TextField type="search" placeholder="Search email, username or name" value={search} onChange={e => setSearch(e.target.value)} sx={{ maxWidth: 320, mb: 2 }}
-				slotProps={{ input: { startAdornment: <InputAdornment position="start"><Search fontSize="small" /></InputAdornment> } }} />
+				slotProps={{ input: { startAdornment: <InputAdornment position="start"><SearchIcon fontSize="small" /></InputAdornment> } }} />
 			{!data ? <ErrorOrLoading error={error} loading={loading} /> : (
 				<DataTable columns={['User', 'Plan', 'Tokens, 7 days', 'Last seen', 'Joined']} empty="No users match."
 					rows={users.map(u => ({
@@ -802,15 +796,15 @@ function LiveBadge({ receivedAt, failed }: { receivedAt: number; failed: boolean
 	}, []);
 	const age = Math.max(0, now - receivedAt);
 	const stale = failed || age > 3 * livePollMs + 1000;
-	const color = stale ? '#fbbf24' : neon.teal;
+	const color = stale ? '#fbbf24' : neon.orange;
 	return (
 		<Tooltip title={`Updated ${new Date(receivedAt).toLocaleTimeString()}. Readings refresh every ${livePollMs / 1000} s while this tab is open.`}>
-			<Stack direction="row" spacing={1} role="status" sx={{
-				alignItems: 'center', px: 1.5, height: 36, borderRadius: 999, fontSize: 13, fontWeight: 650, whiteSpace: 'nowrap',
+			<Stack direction="row" role="status" sx={{
+				alignItems: 'center', gap: 1, px: 1.5, height: 36, borderRadius: 999, fontSize: 13, fontWeight: 650, whiteSpace: 'nowrap',
 				border: `1px solid ${color}55`, background: `${color}14`, color,
 			}}>
 				<Box sx={{
-					width: 8, height: 8, borderRadius: '50%', bgcolor: color, boxShadow: `0 0 8px ${color}`,
+					width: 8, height: 8, flexShrink: 0, borderRadius: '50%', bgcolor: color, boxShadow: `0 0 8px ${color}`,
 					animation: stale ? 'none' : `${livePulse} 2s ease-in-out infinite`, '@media (prefers-reduced-motion: reduce)': { animation: 'none' },
 				}} />
 				{stale ? `Reconnecting… last update ${Math.round(age / 1000)} s ago` : 'Live'}
@@ -837,11 +831,11 @@ function ServerDown({ metrics, power, logText, refresh, live }: ServerViewProps)
 		<>
 			<PageHead title={<>Model <GradientText still>server</GradientText></>} subtitle="The AI server that runs the models on the GPU.">
 				{power.supervisor && !powerBusy.has(state) && (state === 'off' || state === 'failed'
-					? <Button variant="contained" startIcon={<PowerSettingsNew />} onClick={() => setPower('on')}>Turn on</Button>
-					: state !== 'external' && <Button variant="outlined" color="error" startIcon={<PowerSettingsNew />} onClick={() => setPower('off')}>Turn off</Button>)}
-				{power.supervisor && state === 'restarting' && <Button variant="outlined" color="error" startIcon={<PowerSettingsNew />} onClick={() => setPower('off')}>Turn off</Button>}
+					? <Button variant="contained" startIcon={<PowerIcon />} onClick={() => setPower('on')}>Turn on</Button>
+					: state !== 'external' && <Button variant="outlined" color="error" startIcon={<PowerIcon />} onClick={() => setPower('off')}>Turn off</Button>)}
+				{power.supervisor && state === 'restarting' && <Button variant="outlined" color="error" startIcon={<PowerIcon />} onClick={() => setPower('off')}>Turn off</Button>}
 				{live}
-				<Button variant="outlined" color="inherit" startIcon={<Refresh />} onClick={refresh} sx={{ borderColor: 'divider' }}>Refresh</Button>
+				<Button variant="outlined" color="inherit" startIcon={<RefreshIcon />} onClick={refresh} sx={{ borderColor: 'divider' }}>Refresh</Button>
 			</PageHead>
 			{!power.supervisor ? (
 				<Alert severity="error">
@@ -907,11 +901,11 @@ function ServerView({ metrics, models, power, logText, refresh, live }: ServerVi
 	return (
 		<>
 			<PageHead title={<>Model <GradientText still>server</GradientText></>} subtitle="The AI server that runs the models on the GPU: how hard it is working, how fast it answers, and control over it.">
-				{(stopped || state === 'idle' || state === 'error') && <Button variant="contained" startIcon={<PlayArrow />} onClick={() => control('start')}>Start</Button>}
-				{!stopped && state !== 'idle' && <Button variant="outlined" startIcon={<RestartAlt />} onClick={() => control('restart')}>Restart</Button>}
-				{!stopped && <Button variant="outlined" color="error" startIcon={<StopCircleOutlined />} onClick={() => control('stop')}>Stop</Button>}
+				{(stopped || state === 'idle' || state === 'error') && <Button variant="contained" startIcon={<PlayIcon />} onClick={() => control('start')}>Start</Button>}
+				{!stopped && state !== 'idle' && <Button variant="outlined" startIcon={<RestartIcon />} onClick={() => control('restart')}>Restart</Button>}
+				{!stopped && <Button variant="outlined" color="error" startIcon={<StopCircleIcon />} onClick={() => control('stop')}>Stop</Button>}
 				{live}
-				<Button variant="outlined" color="inherit" startIcon={<Refresh />} onClick={refresh} sx={{ borderColor: 'divider' }}>Refresh</Button>
+				<Button variant="outlined" color="inherit" startIcon={<RefreshIcon />} onClick={refresh} sx={{ borderColor: 'divider' }}>Refresh</Button>
 			</PageHead>
 
 			<Paper variant="outlined" sx={{ ...glass, borderRadius: '14px', p: 1.5, mb: 2 }}>
@@ -926,8 +920,8 @@ function ServerView({ metrics, models, power, logText, refresh, live }: ServerVi
 								: [power.startedAt && `up ${duration((metrics.time - power.startedAt) / 1000)}`, power.pid && `process ${power.pid}`, 'Turning it off frees the GPU and RAM; Stop above only unloads the model.'].filter(Boolean).join(' · ')}
 					</Typography>
 					{power.supervisor && power.state === 'on' && <>
-						<Button size="small" variant="outlined" startIcon={<RestartAlt />} onClick={() => setPower('restart')}>Restart server</Button>
-						<Button size="small" variant="outlined" color="error" startIcon={<PowerSettingsNew />} onClick={() => setPower('off')}>Turn off</Button>
+						<Button size="small" variant="outlined" startIcon={<RestartIcon />} onClick={() => setPower('restart')}>Restart server</Button>
+						<Button size="small" variant="outlined" color="error" startIcon={<PowerIcon />} onClick={() => setPower('off')}>Turn off</Button>
 					</>}
 				</Stack>
 			</Paper>
@@ -1076,10 +1070,10 @@ function Trend({ history, field, title, format, max }: { history: HistoryPoint[]
 				sx={{ display: 'flex', alignItems: 'flex-end', gap: '2px', height: 72, borderBottom: 1, borderColor: 'divider' }}>
 				{minutes.map(m => (
 					<Tooltip key={m.from} title={`${new Date(m.from + 60_000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}: ${m.value === null ? 'no data' : format(m.value)}`} disableInteractive>
-						<Box sx={{ flex: 1, minWidth: 0, height: '100%', display: 'flex', alignItems: 'flex-end', '&:hover > div': m.value === null ? { bgcolor: 'action.selected' } : { boxShadow: `0 0 10px ${neon.teal}aa`, filter: 'brightness(1.2)' } }}>
+						<Box sx={{ flex: 1, minWidth: 0, height: '100%', display: 'flex', alignItems: 'flex-end', '&:hover > div': m.value === null ? { bgcolor: 'action.selected' } : { boxShadow: `0 0 10px ${neon.orange}aa`, filter: 'brightness(1.2)' } }}>
 							<Box sx={{
 								width: '100%', borderRadius: '2px 2px 0 0',
-								...(m.value === null ? { bgcolor: alpha(theme.palette.text.primary, 0.08) } : { background: `linear-gradient(180deg, ${neon.teal}, ${neon.cyan} 60%, ${neon.violet})` }),
+								...(m.value === null ? { bgcolor: alpha(theme.palette.text.primary, 0.08) } : { background: `linear-gradient(180deg, ${neon.orange}, ${neon.peach} 60%, ${neon.rust})` }),
 								height: m.value === null ? '2px' : `${Math.max(2, Math.min(100, (m.value / top) * 100))}%`,
 							}} />
 						</Box>

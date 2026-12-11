@@ -1,6 +1,6 @@
 /** Messages between the extension and the side bar sections (Server & Usage, Session Manager). */
 
-/** saved: only in history. open: shown in a tab. running: Nexora is working in it. */
+/** saved: only in history. open: shown in a tab. running: Arrow is working in it. */
 export type SessionState = 'saved' | 'open' | 'running';
 
 export interface SessionRow {

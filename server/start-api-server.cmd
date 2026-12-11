@@ -1,5 +1,5 @@
 @echo off
-rem Starts Nexora natively on this PC (only its database in Docker): the API server on http://127.0.0.1:8679 here,
+rem Starts Arrow natively on this PC (only its database in Docker): the API server on http://127.0.0.1:8679 here,
 rem after starting the AI server (llama.cpp on the GPU, :8680, through its supervisor on :8681) in the background
 rem when it is not already running. Close this window or press Ctrl+C to stop the API server.
 rem Needs Node.js 22.18 or later, the server built once with "npm install" and "npm run build" in

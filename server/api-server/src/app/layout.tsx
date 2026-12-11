@@ -3,7 +3,7 @@ import { headers } from 'next/headers';
 import type { ReactNode } from 'react';
 
 export const metadata: Metadata = {
-	title: 'Nexora',
+	title: 'Arrow',
 	icons: { icon: { url: '/static/favicon.png', type: 'image/png' }, apple: '/static/apple-touch-icon.png' },
 };
 
@@ -22,7 +22,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
 			</head>
 			<body>
 				{children}
-				<noscript>Nexora needs JavaScript.</noscript>
+				<noscript>Arrow needs JavaScript.</noscript>
 			</body>
 		</html>
 	);

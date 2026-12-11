@@ -1,5 +1,5 @@
 /*---------------------------------------------------------------------------------------------
- *  Copyright (c) Nexora. All rights reserved.
+ *  Copyright (c) Arrow. All rights reserved.
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
@@ -60,7 +60,7 @@ export async function startServer(): Promise<void> {
 	if (seeded) {
 		console.log(seeded);
 	}
-	console.log(`Nexora API server (Next.js)`);
+	console.log(`Arrow API server (Next.js)`);
 	console.log(`  AI server: ${config.aiServerUrl} (supervisor: ${config.supervisorUrl}): ${await ensureAiServer(process.env, config.supervisorUrl)}`);
 	console.log(`  auth: ${config.auth === 'off' ? 'off (anyone may use the model)' : 'accounts'}${config.apiKeys.length ? `, plus ${config.apiKeys.length} API key(s)` : ''}`);
 	console.log(`  admins: ${config.adminEmails.length ? config.adminEmails.join(', ') : 'the first account registered'}`);

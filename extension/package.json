@@ -1,8 +1,8 @@
 {
 	"name": "nexora",
-	"displayName": "Nexora",
-	"description": "An AI coding agent in VS Code, powered by your team's Nexora model server.",
-	"version": "0.1.8",
+	"displayName": "Arrow",
+	"description": "An AI coding agent in VS Code, powered by your team's Arrow model server.",
+	"version": "0.1.13",
 	"publisher": "nexora",
 	"license": "MIT",
 	"icon": "media/icon.png",
@@ -30,7 +30,7 @@
 			"activitybar": [
 				{
 					"id": "nexora",
-					"title": "Nexora: Sessions",
+					"title": "Arrow: Sessions",
 					"icon": "media/logo-mono.svg"
 				}
 			]
@@ -48,71 +48,71 @@
 			{
 				"command": "nexora.connect",
 				"title": "Connect to Server…",
-				"category": "Nexora",
+				"category": "Arrow",
 				"icon": "$(plug)"
 			},
 			{
 				"command": "nexora.checkForUpdates",
 				"title": "Check for Updates…",
-				"category": "Nexora"
+				"category": "Arrow"
 			},
 			{
 				"command": "nexora.signIn",
 				"title": "Sign In",
-				"category": "Nexora",
+				"category": "Arrow",
 				"icon": "$(account)"
 			},
 			{
 				"command": "nexora.enterSignInCode",
 				"title": "Enter Sign-In Code",
-				"category": "Nexora"
+				"category": "Arrow"
 			},
 			{
 				"command": "nexora.signOut",
 				"title": "Sign Out",
-				"category": "Nexora"
+				"category": "Arrow"
 			},
 			{
 				"command": "nexora.upgradePlan",
 				"title": "Upgrade Plan…",
-				"category": "Nexora"
+				"category": "Arrow"
 			},
 			{
 				"command": "nexora.manageAccount",
 				"title": "Manage Account",
-				"category": "Nexora"
+				"category": "Arrow"
 			},
 			{
 				"command": "nexora.openAdminConsole",
 				"title": "Open Admin Console",
-				"category": "Nexora"
+				"category": "Arrow"
 			},
 			{
 				"command": "nexora.setExpertOffload",
 				"title": "Set GPU Expert Offload…",
-				"category": "Nexora"
+				"category": "Arrow"
 			},
 			{
 				"command": "nexora.openMemory",
 				"title": "Open Memory",
-				"category": "Nexora",
+				"category": "Arrow",
 				"icon": "$(book)"
 			},
 			{
 				"command": "nexora.toggleAutoCompact",
 				"title": "Turn Auto-Compact On or Off",
-				"category": "Nexora"
+				"category": "Arrow"
 			},
 			{
 				"command": "nexora.revealSessions",
 				"title": "Reveal Saved Sessions Folder",
-				"category": "Nexora"
+				"category": "Arrow"
 			},
 			{
 				"command": "nexora.openInNewTab",
 				"title": "New Session in Tab",
 				"shortTitle": "New Session",
-				"category": "Nexora",
+				"category": "Arrow",
 				"icon": {
 					"light": "media/logo-color.svg",
 					"dark": "media/logo-color.svg"
@@ -121,60 +121,60 @@
 			{
 				"command": "nexora.newChat",
 				"title": "New Chat in This Tab",
-				"category": "Nexora",
+				"category": "Arrow",
 				"icon": "$(add)"
 			},
 			{
 				"command": "nexora.history",
 				"title": "Past Conversations",
-				"category": "Nexora",
+				"category": "Arrow",
 				"icon": "$(history)"
 			},
 			{
 				"command": "nexora.focus",
 				"title": "Open Chat",
-				"category": "Nexora"
+				"category": "Arrow"
 			},
 			{
 				"command": "nexora.addSelection",
 				"title": "Add Selection to Chat",
-				"category": "Nexora"
+				"category": "Arrow"
 			},
 			{
 				"command": "nexora.stop",
 				"title": "Stop",
-				"category": "Nexora"
+				"category": "Arrow"
 			},
 			{
 				"command": "nexora.showServerStatus",
 				"title": "Show Server Status",
-				"category": "Nexora"
+				"category": "Arrow"
 			},
 			{
 				"command": "nexora.refreshUsage",
 				"title": "Refresh",
-				"category": "Nexora",
+				"category": "Arrow",
 				"icon": "$(refresh)"
 			},
 			{
 				"command": "nexora.session.open",
 				"title": "Open",
-				"category": "Nexora"
+				"category": "Arrow"
 			},
 			{
 				"command": "nexora.session.rename",
 				"title": "Rename…",
-				"category": "Nexora"
+				"category": "Arrow"
 			},
 			{
 				"command": "nexora.session.ungroup",
 				"title": "Remove from Group",
-				"category": "Nexora"
+				"category": "Arrow"
 			},
 			{
 				"command": "nexora.session.delete",
 				"title": "Delete…",
-				"category": "Nexora"
+				"category": "Arrow"
 			}
 		],
 		"menus": {
@@ -262,33 +262,33 @@
 			{
 				"command": "nexora.signIn",
 				"title": "Sign In",
-				"category": "Nexora",
+				"category": "Arrow",
 				"icon": "$(account)"
 			},
 			{
 				"command": "nexora.enterSignInCode",
 				"title": "Enter Sign-In Code",
-				"category": "Nexora"
+				"category": "Arrow"
 			},
 			{
 				"command": "nexora.signOut",
 				"title": "Sign Out",
-				"category": "Nexora"
+				"category": "Arrow"
 			},
 			{
 				"command": "nexora.upgradePlan",
 				"title": "Upgrade Plan…",
-				"category": "Nexora"
+				"category": "Arrow"
 			},
 			{
 				"command": "nexora.manageAccount",
 				"title": "Manage Account",
-				"category": "Nexora"
+				"category": "Arrow"
 			},
 			{
 				"command": "nexora.openAdminConsole",
 				"title": "Open Admin Console",
-				"category": "Nexora"
+				"category": "Arrow"
 			},
 			{
 				"command": "nexora.openInNewTab",
@@ -303,33 +303,41 @@
 			}
 		],
 		"configuration": {
-			"title": "Nexora",
+			"title": "Arrow",
 			"properties": {
 				"nexora.serverUrl": {
 					"type": "string",
 					"default": "http://127.0.0.1:8679",
-					"markdownDescription": "Address of the Nexora API server: `http://127.0.0.1:8679` for a server on this PC, or the address your administrator gives you. Set it with **Nexora: Connect to Server**, then **Nexora: Sign In**."
+					"markdownDescription": "Address of the Arrow API server: `http://127.0.0.1:8679` for a server on this PC, or the address your administrator gives you. Set it with **Arrow: Connect to Server**, then **Arrow: Sign In**."
 				},
 				"nexora.apiKey": {
 					"type": "string",
 					"default": "",
-					"markdownDescription": "Deprecated: use **Nexora: Connect to Server**, which keeps the key in VS Code's secret storage. A key put here is moved there on start-up.",
-					"deprecationMessage": "Use \"Nexora: Connect to Server\" instead. The key is moved to secret storage."
+					"markdownDescription": "Deprecated: use **Arrow: Connect to Server**, which keeps the key in VS Code's secret storage. A key put here is moved there on start-up.",
+					"deprecationMessage": "Use \"Arrow: Connect to Server\" instead. The key is moved to secret storage."
 				},
 				"nexora.model": {
 					"type": "string",
 					"default": "",
 					"markdownDescription": "Model id to use. Empty means the server's default model."
 				},
+				"nexora.thinkingLevel": {
+					"type": "string",
+					"enum": ["off", "low", "high", "xhigh"],
+					"enumItemLabels": ["Off", "Low", "High", "Extra high"],
+					"enumDescriptions": ["Answers straight away, without thinking first.", "A quick think before answering.", "Thinks a problem through before answering. The model's default.", "Thinks longest, for hard problems. Slowest, and uses the most tokens."],
+					"default": "high",
+					"markdownDescription": "How long the model thinks before each reply. More thinking helps with hard problems but takes longer and counts more tokens against your plan. Also set from the picker next to the model in the chat."
+				},
 				"nexora.updates.autoCheck": {
 					"type": "boolean",
 					"default": true,
-					"markdownDescription": "Check the Nexora server for a newer version of this extension every half hour, and offer to install it when there is one, also while Nexora is working. Run **Nexora: Check for Updates…** to check yourself."
+					"markdownDescription": "Check the Arrow server for a newer version of this extension every half hour, and offer to install it when there is one, also while Arrow is working. Run **Arrow: Check for Updates…** to check yourself."
 				},
 				"nexora.updates.autoInstall": {
 					"type": "boolean",
 					"default": true,
-					"markdownDescription": "Install a newer version as soon as it is found, without asking first; then offer to reload the window to start it. When off, Nexora asks before it installs."
+					"markdownDescription": "Install a newer version as soon as it is found, without asking first; then offer to reload the window to start it. When off, Arrow asks before it installs."
 				},
 				"nexora.promptSuggestions": {
 					"type": "boolean",
@@ -366,7 +374,7 @@
 				"nexora.memory.enabled": {
 					"type": "boolean",
 					"default": true,
-					"markdownDescription": "Let Nexora remember facts about you and this workspace between conversations: your preferences, corrections, decisions and useful links. Nexora saves them as Markdown files outside the workspace and reads them at the start of every conversation. Open them with **Nexora: Open Memory** or `/memory`."
+					"markdownDescription": "Let Arrow remember facts about you and this workspace between conversations: your preferences, corrections, decisions and useful links. Arrow saves them as Markdown files outside the workspace and reads them at the start of every conversation. Open them with **Arrow: Open Memory** or `/memory`."
 				},
 				"nexora.commandTimeoutSeconds": {
 					"type": "number",

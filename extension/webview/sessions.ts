@@ -1,6 +1,7 @@
 /** The side bar: one page, scrolled as a whole, with two collapsible sections: Account & Usage, and Session Manager. */
 
 import type { FromSidebar, GroupRow, SessionRow, ToSidebar, UsageState } from '../src/sidebarProtocol.ts';
+import { identiconSvg } from './identicon.ts';
 
 declare function acquireVsCodeApi(): { postMessage(message: FromSidebar): void; getState(): any; setState(state: any): void };
 const vscode = acquireVsCodeApi();
@@ -93,7 +94,7 @@ function renderUsage(): void {
 	status.append(el('span', 'dot'), el('span', 'server-text', usage.server.ok ? usage.server.text : usage.server.text));
 	status.title = usage.server.url;
 	app.append(status);
-	// Only when the server can't be reached; otherwise the address is changed with "Nexora: Connect to Server".
+	// Only when the server can't be reached; otherwise the address is changed with "Arrow: Connect to Server".
 	if (usage.server.needsConnect) {
 		const connect = el('button', 'button-primary', 'Connect to server…');
 		connect.addEventListener('click', () => send({ type: 'connect' }));
@@ -130,7 +131,7 @@ function renderUsage(): void {
 	}
 
 	if (usage.version) {
-		app.append(el('div', 'version', `Nexora v${usage.version}`));
+		app.append(el('div', 'version', `Arrow v${usage.version}`));
 	}
 }
 
@@ -149,7 +150,8 @@ function renderAccount(state: UsageState): void {
 	app.append(el('div', 'heading', 'Account'));
 	if (account.state === 'signedIn') {
 		const who = el('div', 'account-line');
-		const avatar = el('span', 'avatar', ((account.name || account.email || '?').trim()[0] ?? '?').toUpperCase());
+		const avatar = el('span', 'avatar');
+		avatar.append(identiconSvg({ name: account.name, email: account.email }, ((account.name || account.email || '?').trim()[0] ?? '?').toUpperCase()));
 		const names = el('div', 'account-names');
 		names.append(el('div', 'account-name', account.name || account.email || ''));
 		if (account.name) {
@@ -196,7 +198,7 @@ function renderAccount(state: UsageState): void {
 		app.append(links);
 		return;
 	}
-	app.append(el('div', 'muted', 'Sign in to use Nexora with your account and plan.'));
+	app.append(el('div', 'muted', 'Sign in to use Arrow with your account and plan.'));
 	const signIn = el('button', 'button-primary', 'Sign in');
 	signIn.title = 'Opens your browser to sign in or create an account';
 	signIn.addEventListener('click', () => send({ type: 'signIn' }));

@@ -1,5 +1,5 @@
 @echo off
-rem Installs both Nexora servers as scheduled tasks that start with Windows, and starts them now:
+rem Installs both Arrow servers as scheduled tasks that start with Windows, and starts them now:
 rem   NexoraAiServer   the AI server, through its supervisor (:8680, :8681)
 rem   NexoraApiServer  the API server: web pages, accounts and the admin console (http://127.0.0.1:8679)
 rem Double-click it; it asks for administrator rights once.

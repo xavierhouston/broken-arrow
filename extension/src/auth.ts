@@ -1,11 +1,11 @@
 /**
- * Sign in to an Nexora account through the browser, like signing in to Claude Code:
+ * Sign in to an Arrow account through the browser, like signing in to Claude Code:
  *
- *   1. Nexora opens <server>/login with a PKCE challenge and a vscode:// address to come back to.
+ *   1. Arrow opens <server>/login with a PKCE challenge and a vscode:// address to come back to.
  *   2. The user signs in (or creates an account) in the browser and clicks Authorize.
  *   3. The browser opens vscode://nexora.nexora/auth?code=…; VS Code hands it to handleUri below.
- *      If that does not work, the page shows the code and the user pastes it ("Nexora: Enter Sign-In Code").
- *   4. Nexora trades the code and its PKCE verifier for a token, kept in secret storage.
+ *      If that does not work, the page shows the code and the user pastes it ("Arrow: Enter Sign-In Code").
+ *   4. Arrow trades the code and its PKCE verifier for a token, kept in secret storage.
  */
 
 import { createHash, randomBytes } from 'node:crypto';
@@ -26,6 +26,8 @@ interface Pending {
 
 export class SignIn implements vscode.UriHandler, vscode.Disposable {
 	private pending: Pending | undefined;
+	/** The state of the last sign-in the browser handed back, so a repeat of the same link is ignored. */
+	private lastState: string | undefined;
 	private readonly changed = new vscode.EventEmitter<void>();
 	/** Fires when a sign-in starts or ends. */
 	readonly onDidChange = this.changed.event;
@@ -56,13 +58,17 @@ export class SignIn implements vscode.UriHandler, vscode.Disposable {
 		const query = new URLSearchParams(uri.query);
 		const code = query.get('code');
 		if (!this.pending) {
-			void vscode.window.showWarningMessage('Nexora got a sign-in from the browser, but no sign-in was waiting for it. Choose Sign In again.');
+			if (query.get('state') === this.lastState) {
+				return; // The browser opened the same link twice; the first one already signed in.
+			}
+			void vscode.window.showWarningMessage('Arrow got a sign-in from the browser, but no sign-in was waiting for it. Choose Sign In again.');
 			return;
 		}
 		if (!code || query.get('state') !== this.pending.state) {
-			void vscode.window.showErrorMessage('That sign-in did not come from the sign-in Nexora started. Choose Sign In again.');
+			void vscode.window.showErrorMessage('That sign-in did not come from the sign-in Arrow started. Choose Sign In again.');
 			return;
 		}
+		this.lastState = this.pending.state;
 		this.pending.resolve(code);
 	}
 
@@ -73,7 +79,7 @@ export class SignIn implements vscode.UriHandler, vscode.Disposable {
 	/** For when the browser cannot open VS Code: the user pastes the code the page shows. */
 	async enterCode(): Promise<void> {
 		if (!this.pending) {
-			const answer = await vscode.window.showInformationMessage('Start signing in first: Nexora opens your browser, which then shows the code.', 'Sign In');
+			const answer = await vscode.window.showInformationMessage('Start signing in first: Arrow opens your browser, which then shows the code.', 'Sign In');
 			if (answer) {
 				await this.signIn();
 			}
@@ -81,7 +87,7 @@ export class SignIn implements vscode.UriHandler, vscode.Disposable {
 		}
 		const pending = this.pending;
 		const code = await vscode.window.showInputBox({
-			title: 'Nexora sign-in code',
+			title: 'Arrow sign-in code',
 			prompt: 'Paste the code the browser shows after you click Authorize.',
 			ignoreFocusOut: true,
 			validateInput: value => value.trim().length < 20 ? 'Paste the whole code.' : undefined,
@@ -130,7 +136,7 @@ export class SignIn implements vscode.UriHandler, vscode.Disposable {
 		// A string, not a Uri: Uri.parse would re-encode the nested redirect_uri. openExternal accepts both.
 		const opened = await vscode.env.openExternal(loginUrl as unknown as vscode.Uri);
 		if (!opened) {
-			void vscode.window.showWarningMessage('Nexora could not open your browser. Copy the sign-in link and open it yourself.', 'Copy Link').then(answer => {
+			void vscode.window.showWarningMessage('Arrow could not open your browser. Copy the sign-in link and open it yourself.', 'Copy Link').then(answer => {
 				if (answer) {
 					void vscode.env.clipboard.writeText(loginUrl);
 				}
@@ -140,7 +146,7 @@ export class SignIn implements vscode.UriHandler, vscode.Disposable {
 		try {
 			const received = await vscode.window.withProgress({
 				location: vscode.ProgressLocation.Notification,
-				title: 'Signing in to Nexora: finish in your browser…',
+				title: 'Signing in to Arrow: finish in your browser…',
 				cancellable: true,
 			}, (_progress, token) => {
 				token.onCancellationRequested(() => this.cancel());
@@ -149,11 +155,11 @@ export class SignIn implements vscode.UriHandler, vscode.Disposable {
 			const { token, user } = await NexoraClient.exchangeCode(url, received, verifier);
 			await this.credentials.saveSession({ url, token, email: user.email });
 			await this.onSignedIn();
-			void vscode.window.showInformationMessage(`Signed in to Nexora as ${user.email}.`);
+			void vscode.window.showInformationMessage(`Signed in to Arrow as ${user.email}.`);
 			return true;
 		} catch (err) {
 			if (!(err instanceof vscode.CancellationError)) {
-				void vscode.window.showErrorMessage(`Nexora sign-in failed: ${(err as Error).message}`, 'Try Again').then(answer => {
+				void vscode.window.showErrorMessage(`Arrow sign-in failed: ${(err as Error).message}`, 'Try Again').then(answer => {
 					if (answer) {
 						void this.signIn();
 					}
@@ -168,19 +174,19 @@ export class SignIn implements vscode.UriHandler, vscode.Disposable {
 export async function signOut(credentials: Credentials, client: NexoraClient, onSignedOut: () => Promise<unknown>): Promise<void> {
 	const account = credentials.account;
 	if (!account) {
-		void vscode.window.showInformationMessage('Nexora is not signed in to an account.');
+		void vscode.window.showInformationMessage('Arrow is not signed in to an account.');
 		return;
 	}
 	await client.revokeToken();
 	await credentials.saveSession(undefined);
 	await onSignedOut();
-	void vscode.window.showInformationMessage(`Signed out of Nexora (${account.email}).`);
+	void vscode.window.showInformationMessage(`Signed out of Arrow (${account.email}).`);
 }
 
 /** Lets the user ask for another plan. An admin approves it in the admin console; nothing is paid here. */
 export async function requestPlan(client: NexoraClient, account: AccountInfo | undefined, onChanged: () => Promise<unknown>): Promise<void> {
 	if (!account) {
-		void vscode.window.showInformationMessage('Sign in to Nexora to see the plans.', 'Sign In').then(answer => answer && vscode.commands.executeCommand('nexora.signIn'));
+		void vscode.window.showInformationMessage('Sign in to Arrow to see the plans.', 'Sign In').then(answer => answer && vscode.commands.executeCommand('nexora.signIn'));
 		return;
 	}
 	type Item = vscode.QuickPickItem & { planId?: string; cancel?: boolean };
@@ -203,7 +209,7 @@ export async function requestPlan(client: NexoraClient, account: AccountInfo | u
 		});
 	}
 	const picked = await vscode.window.showQuickPick(items, {
-		title: `Nexora plan: you are on ${account.plan?.name ?? 'no plan'}`,
+		title: `Arrow plan: you are on ${account.plan?.name ?? 'no plan'}`,
 		placeHolder: account.pendingRequest ? 'You can have one request at a time.' : 'Choose a plan to ask for. An administrator approves requests.',
 	});
 	if (!picked) {

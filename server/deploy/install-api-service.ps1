@@ -1,4 +1,4 @@
-# Runs the Nexora API server (accounts, the web pages and the admin console, on :8679) at startup on Windows,
+# Runs the Arrow API server (accounts, the web pages and the admin console, on :8679) at startup on Windows,
 # natively, without Docker, as a scheduled task (NexoraApiServer).
 #
 # Easiest: double-click server\install-api-service.cmd (it asks for administrator rights).

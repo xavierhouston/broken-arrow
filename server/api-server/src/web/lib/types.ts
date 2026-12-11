@@ -210,7 +210,21 @@ export interface Metrics {
 		activeRequests: number;
 		runtime?: string;
 		defaultModel?: string;
+		maxLoadedModels?: number | null;
+		memoryBudgetBytes?: number;
 	};
+	/** One per loaded model, the one used last first. */
+	engines?: {
+		model: string | null;
+		state: string;
+		port: number;
+		error: string | null;
+		readyAt: number | null;
+		loadSeconds: number | null;
+		activeRequests: number;
+		lastUsedAt: number | null;
+		memoryBytes: number | null;
+	}[];
 	system: {
 		cpuPercent: number | null;
 		cpuCount: number;

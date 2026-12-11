@@ -42,7 +42,7 @@ const maxSessions = 200;
 const groupsFile = 'groups.json';
 const idPattern = /^[\w-]{1,64}$/;
 
-export const interruptedNotice = 'Nexora was interrupted: VS Code closed or the computer restarted while it was working. The conversation is saved. Send "continue" to pick up where it left off.';
+export const interruptedNotice = 'Arrow was interrupted: VS Code closed or the computer restarted while it was working. The conversation is saved. Send "continue" to pick up where it left off.';
 
 /** The sessions folder for a workspace. */
 export function sessionsFolder(baseDir: string, workspacePath: string | undefined): string {
