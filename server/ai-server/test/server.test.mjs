@@ -1,5 +1,5 @@
 /*---------------------------------------------------------------------------------------------
- *  Copyright (c) Nexora. All rights reserved.
+ *  Copyright (c) Arrow. All rights reserved.
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import { discoverModels, withExpertOffload } from '../src/config.mjs';
 import { buildArgs } from '../src/engine.mjs';
-import { createNexoraServer } from '../src/main.mjs';
+import { applyReasoningEffort, createNexoraServer } from '../src/main.mjs';
 
 describe('discoverModels', () => {
 	let dir;
@@ -119,21 +119,38 @@ describe('/nexora/offload', () => {
 			assert.equal((await second.call('/nexora/offload?model=big')).data.enabled, false, 'the choice survives a restart');
 
 			const restarted = [];
-			second.engine.state = 'ready';
-			second.engine.modelId = 'big';
-			second.engine.lastModel = second.resolveModel('big');
-			second.engine.restart = async model => { restarted.push(model); };
+			second.pool.engines.set('big', { state: 'ready', modelId: 'big', process: {}, lastModel: second.resolveModel('big'), lastUsedAt: 1, active: 0 });
+			second.pool.lastModel = second.resolveModel('big');
+			second.pool.restart = async model => { restarted.push(model); };
 			const on = await second.call('/nexora/offload', { enabled: true });
 			assert.equal(on.status, 202);
 			assert.deepEqual([on.data.model, on.data.enabled, on.data.reloading], ['big', true, true]);
 			assert.equal(restarted.length, 1);
 			assert.ok(buildArgs(restarted[0], { port: 1 }).includes('--cpu-moe'), 'reloaded with the new setting');
-			assert.equal(second.engine.lastModel.settings.cpuMoe, true);
+			assert.equal(second.pool.lastModel.settings.cpuMoe, true);
+			assert.equal(second.pool.engines.get('big').lastModel.settings.cpuMoe, true, 'the loaded engine too');
 
 			assert.equal((await second.call('/nexora/offload', { enabled: true })).status, 200, 'no change, no reload');
 			assert.equal(restarted.length, 1);
 		} finally {
 			await second.close();
 		}
+	});
+});
+
+describe('applyReasoningEffort', () => {
+	it('moves reasoning_effort into chat_template_kwargs, keeping other kwargs', () => {
+		const body = applyReasoningEffort({ messages: [], reasoning_effort: 'low', chat_template_kwargs: { foo: 1 } });
+		assert.deepEqual(body, { messages: [], chat_template_kwargs: { foo: 1, reasoning_effort: 'low' } });
+	});
+
+	it('leaves a request without a level alone', () => {
+		assert.deepEqual(applyReasoningEffort({ messages: [] }), { messages: [] });
+		assert.deepEqual(applyReasoningEffort({ messages: [], reasoning_effort: null }), { messages: [] });
+	});
+
+	it('refuses an unknown level with a 400', () => {
+		assert.throws(() => applyReasoningEffort({ reasoning_effort: 'medium' }), err => err.status === 400);
+		assert.throws(() => applyReasoningEffort({ reasoning_effort: 3 }), err => err.status === 400);
 	});
 });

@@ -1,5 +1,5 @@
 // Runs test/e2e/suite.ts inside a downloaded VS Code, on a fresh scratch workspace.
-// Needs the Nexora AI server and API server running.
+// Needs the Arrow AI server and API server running.
 import { runTests } from '@vscode/test-electron';
 import { build } from 'esbuild';
 import { mkdtempSync, rmSync } from 'node:fs';

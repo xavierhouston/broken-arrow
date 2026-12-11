@@ -32,7 +32,7 @@ export class Chats implements vscode.Disposable, vscode.WebviewPanelSerializer<T
 		return this.tabs.size;
 	}
 
-	/** How many open conversations Nexora is working in right now. */
+	/** How many open conversations Arrow is working in right now. */
 	get busyCount(): number {
 		return [...this.tabs.values()].filter(chat => chat.busy).length;
 	}
@@ -55,7 +55,7 @@ export class Chats implements vscode.Disposable, vscode.WebviewPanelSerializer<T
 	/** Opens a new chat tab, showing a saved conversation if given one. */
 	openTab(sessionId?: string): ChatSession {
 		const column = vscode.window.activeTextEditor ? vscode.ViewColumn.Beside : vscode.ViewColumn.Active;
-		const panel = vscode.window.createWebviewPanel(tabViewType, 'Nexora', { viewColumn: column, preserveFocus: false }, {
+		const panel = vscode.window.createWebviewPanel(tabViewType, 'Arrow', { viewColumn: column, preserveFocus: false }, {
 			...this.services.webviewOptions(),
 			retainContextWhenHidden: true,
 		});
@@ -72,7 +72,7 @@ export class Chats implements vscode.Disposable, vscode.WebviewPanelSerializer<T
 		}
 	}
 
-	/** Opens a conversation that was interrupted by a shutdown and tells Nexora to carry on. */
+	/** Opens a conversation that was interrupted by a shutdown and tells Arrow to carry on. */
 	resumeSession(sessionId: string): void {
 		this.openSession(sessionId);
 		const chat = [...this.tabs.values()].find(c => c.id === sessionId);
@@ -90,7 +90,7 @@ export class Chats implements vscode.Disposable, vscode.WebviewPanelSerializer<T
 		const chat: ChatSession = new ChatSession(this.services, panel.webview, {
 			location: 'tab',
 			sessionId,
-			onTitle: title => panel.title = shorten(title === 'New chat' ? 'Nexora' : title),
+			onTitle: title => panel.title = shorten(title === 'New chat' ? 'Arrow' : title),
 			onActive: () => this.setActive(panel),
 			fileColumn: () => otherColumn(panel),
 		});

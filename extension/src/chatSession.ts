@@ -6,7 +6,7 @@ import { Agent, type UserMessage } from './agent.ts';
 import { commandPrefix } from './safety.ts';
 import { withLineNumbers } from './edits.ts';
 import type { ApprovalDecision, ChatLocation, EditorContext, FromWebview, Mode, ToolView, ToWebview } from './protocol.ts';
-import { autoCompactNotice, diffScheme, readSettings, setAutoCompact, type NexoraServices } from './services.ts';
+import { autoCompactNotice, diffScheme, readSettings, readThinkingLevel, setAutoCompact, type NexoraServices } from './services.ts';
 import type { ApprovalRequest } from './tools.ts';
 import { latestTodos } from './todos.ts';
 import { suggestNextPrompt } from './suggest.ts';
@@ -55,9 +55,16 @@ export class ChatSession implements vscode.Disposable {
 		webview.html = services.html(webview, options.location);
 		this.disposables.push(
 			webview.onDidReceiveMessage((message: FromWebview) => this.onMessage(message)),
+			// The thinking level is one setting for every chat: keep this view's picker on it.
+			vscode.workspace.onDidChangeConfiguration(e => e.affectsConfiguration('nexora.thinkingLevel') && this.post({ type: 'thinking', thinking: readThinkingLevel() })),
 			services.onDidChangeEditor(() => this.postEditorContext()),
 			services.onDidChangeSessions(() => this.postSessions()),
-			services.onDidChangeStatus(status => this.post({ type: 'server', ...status })),
+			services.onDidChangeStatus(status => {
+				this.post({ type: 'server', ...status });
+				if (status.ok && this.ready) {
+					void this.postModels();
+				}
+			}),
 			services.onDidChangeUsage(() => this.postUsageWindow()),
 		);
 	}
@@ -171,6 +178,9 @@ export class ChatSession implements vscode.Disposable {
 			case 'setModel':
 				await vscode.workspace.getConfiguration('nexora').update('model', message.model, vscode.ConfigurationTarget.Global);
 				return;
+			case 'setThinking':
+				await vscode.workspace.getConfiguration('nexora').update('thinkingLevel', message.thinking, vscode.ConfigurationTarget.Global);
+				return;
 			case 'setMode':
 				this.mode = message.mode;
 				await this.services.rememberMode(message.mode);
@@ -216,7 +226,7 @@ export class ChatSession implements vscode.Disposable {
 	private async send(text: string, includeContext: boolean): Promise<void> {
 		const root = this.services.root();
 		if (!root) {
-			this.post({ type: 'notice', text: 'Open a folder first: Nexora works on the files of a workspace folder.', isError: true });
+			this.post({ type: 'notice', text: 'Open a folder first: Arrow works on the files of a workspace folder.', isError: true });
 			return;
 		}
 		this.clearSuggestion();
@@ -299,7 +309,7 @@ export class ChatSession implements vscode.Disposable {
 	/** The /compact command: summarizes the conversation to free up context. */
 	private async compact(root: vscode.Uri, focus: string | undefined): Promise<void> {
 		if (this.running || this.agent?.busy) {
-			this.post({ type: 'notice', text: 'Nexora is working. Run /compact once it has finished.' });
+			this.post({ type: 'notice', text: 'Arrow is working. Run /compact once it has finished.' });
 			return;
 		}
 		if (!this.agent?.messages.length) {
@@ -427,7 +437,7 @@ export class ChatSession implements vscode.Disposable {
 		const right = vscode.Uri.from({ scheme: diffScheme, path: `/${file}`, query: `${id}-proposed` });
 		this.services.proposed.set(left, request.original ?? '');
 		this.services.proposed.set(right, request.proposed ?? '');
-		await vscode.commands.executeCommand('vscode.diff', left, right, `${path.basename(file)} ↔ Nexora's edit`, {
+		await vscode.commands.executeCommand('vscode.diff', left, right, `${path.basename(file)} ↔ Arrow's edit`, {
 			preview: true,
 			preserveFocus: true,
 			viewColumn: this.options.fileColumn?.(),
@@ -511,6 +521,12 @@ export class ChatSession implements vscode.Disposable {
 	// --- Server ----------------------------------------------------------------------------------
 
 	private async sendInit(): Promise<void> {
+		await this.postModels();
+		this.post({ type: 'server', ...(await this.services.refreshServerStatus()) });
+	}
+
+	/** Lists the server's models in the picker. Called again whenever the server comes up, as the list is empty while it is down. */
+	private async postModels(): Promise<void> {
 		let models: { id: string; label: string; isDefault: boolean }[] = [];
 		try {
 			const list = this.agent ? await this.agent.models(true) : await this.services.client.models();
@@ -518,8 +534,7 @@ export class ChatSession implements vscode.Disposable {
 		} catch {
 			// Shown through the server status instead.
 		}
-		this.post({ type: 'init', models, model: readSettings().model, mode: this.mode, location: this.options.location });
-		this.post({ type: 'server', ...(await this.services.refreshServerStatus()) });
+		this.post({ type: 'init', models, model: readSettings().model, mode: this.mode, thinking: readThinkingLevel(), location: this.options.location });
 	}
 
 	private post(message: ToWebview): void {

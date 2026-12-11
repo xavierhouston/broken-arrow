@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /*---------------------------------------------------------------------------------------------
- *  Copyright (c) Nexora. All rights reserved.
+ *  Copyright (c) Arrow. All rights reserved.
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
@@ -362,7 +362,7 @@ function main() {
 		process.exit(1);
 	});
 	supervisor.server.listen(port, config.host, () => {
-		console.log(`[supervisor] Nexora AI server supervisor listening on http://${config.host}:${port}`);
+		console.log(`[supervisor] Arrow AI server supervisor listening on http://${config.host}:${port}`);
 		supervisor.boot();
 	});
 

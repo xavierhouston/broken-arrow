@@ -6,7 +6,7 @@ import { cleanSummary, compactedHistory, compactionRequest, shouldAutoCompact, s
 import { compactDiff } from './edits.ts';
 import { estimateTokens, fitToBudget, type ChatMessage } from './history.ts';
 import type { MemoryStore } from './memory.ts';
-import type { ApprovalDecision, EditorContext, Mode, TodoItem, ToolView, ToWebview, TranscriptItem } from './protocol.ts';
+import type { ApprovalDecision, EditorContext, Mode, ThinkingLevel, TodoItem, ToolView, ToWebview, TranscriptItem } from './protocol.ts';
 import { systemPrompt } from './prompt.ts';
 import { ToolCallAccumulator } from './sse.ts';
 import { continuationReminder, unfinished } from './todos.ts';
@@ -19,6 +19,8 @@ export interface AgentSettings {
 	readonly maxSteps: number;
 	readonly commandTimeoutMs: number;
 	readonly autoApproveCommands: boolean;
+	/** How long the model thinks before each reply. */
+	readonly thinking?: ThinkingLevel;
 	/** Summarize the conversation when it nears the context window, instead of only cutting old messages. */
 	readonly autoCompact?: boolean;
 }
@@ -124,7 +126,7 @@ export class Agent {
 			await this.loop(controller.signal);
 		} catch (err) {
 			if (controller.signal.aborted) {
-				this.notice('Interrupted. What should Nexora do instead?');
+				this.notice('Interrupted. What should Arrow do instead?');
 			} else {
 				this.notice((err as Error).message ?? String(err), true);
 			}
@@ -156,7 +158,7 @@ export class Agent {
 		const models = await this.models();
 		const model = models.find(m => m.id === settings.model) ?? models.find(m => m.isDefault) ?? models[0];
 		if (!model) {
-			throw new Error('The Nexora server has no models.');
+			throw new Error('The Arrow server has no models.');
 		}
 		return model;
 	}
@@ -289,7 +291,7 @@ export class Agent {
 			const calls = new ToolCallAccumulator();
 
 			try {
-				for await (const delta of this.client.chat({ model: model.id, messages, tools, temperature: settings.temperature, maxTokens }, signal)) {
+				for await (const delta of this.client.chat({ model: model.id, messages, tools, temperature: settings.temperature, maxTokens, reasoningEffort: settings.thinking }, signal)) {
 					if (!started && (delta.content || delta.reasoning)) {
 						started = true;
 						this.host.post({ type: 'assistantStart', id });

@@ -1,6 +1,7 @@
-/** HTTP client for the Nexora API server. No VS Code dependencies. */
+/** HTTP client for the Arrow API server. No VS Code dependencies. */
 
 import type { ChatMessage } from './history.ts';
+import type { ThinkingLevel } from './protocol.ts';
 import { readServerSentEvents, type StreamDelta, toDelta } from './sse.ts';
 
 export interface ServerSettings {
@@ -83,6 +84,8 @@ export interface ChatRequest {
 	tools?: ToolDefinition[];
 	temperature?: number;
 	maxTokens?: number;
+	/** How long the model thinks first. Left out: the model's default. */
+	reasoningEffort?: ThinkingLevel;
 }
 
 export class ServerError extends Error {
@@ -117,7 +120,7 @@ export class NexoraClient {
 			if ((err as Error).name === 'AbortError') {
 				throw err;
 			}
-			throw new ServerError(`Cannot reach the Nexora server at ${this.settings().url}. Is it running?`);
+			throw new ServerError(`Cannot reach the Arrow server at ${this.settings().url}. Is it running?`);
 		}
 		if (!response.ok) {
 			let message = `HTTP ${response.status}`;
@@ -130,10 +133,10 @@ export class NexoraClient {
 			if (response.status === 401) {
 				const { token, tokenKind } = this.settings();
 				message = !token
-					? 'Sign in to use Nexora: run "Nexora: Sign In", or click Sign in in the Nexora panel.'
+					? 'Sign in to use Arrow: run "Arrow: Sign In", or click Sign in in the Arrow panel.'
 					: tokenKind === 'apiKey'
-						? 'The Nexora server did not accept your API key. Run "Nexora: Connect to Server" to enter a new one, or sign in instead.'
-						: 'Your Nexora sign-in has expired or was signed out. Run "Nexora: Sign In" to sign in again.';
+						? 'The Arrow server did not accept your API key. Run "Arrow: Connect to Server" to enter a new one, or sign in instead.'
+						: 'Your Arrow sign-in has expired or was signed out. Run "Arrow: Sign In" to sign in again.';
 			}
 			throw new ServerError(message, response.status);
 		}
@@ -142,7 +145,7 @@ export class NexoraClient {
 
 	/**
 	 * Whether the server is up and lets us in. engine is the AI engine's state, 'unreachable' when the API server
-	 * doesn't answer, or 'unauthorized' when it rejects the API key.
+	 * doesn't answer, 'offline' when it answers but its AI server does not, or 'unauthorized' when it rejects the API key.
 	 */
 	async health(): Promise<{ ok: boolean; model?: string; engine?: string; auth?: string }> {
 		let body: { status?: string; auth?: string; ai?: { engine?: string; model?: string } };
@@ -163,7 +166,9 @@ export class NexoraClient {
 		} catch {
 			// Reached /health a moment ago; treat as a passing hiccup.
 		}
-		return { ok: ok && body.ai?.engine !== 'error', engine: body.ai?.engine, model: body.ai?.model ?? undefined, auth: body.auth };
+		// The API server answered, so its AI server being unreachable is 'offline': the account still works, only the model does not.
+		const engine = body.ai?.engine === 'unreachable' ? 'offline' : body.ai?.engine;
+		return { ok: ok && engine !== 'error' && engine !== 'offline', engine, model: body.ai?.model ?? undefined, auth: body.auth };
 	}
 
 	/** Details from the API server's /api/status, or undefined when it can't be reached. */
@@ -230,7 +235,7 @@ export class NexoraClient {
 				signal: AbortSignal.timeout(15_000),
 			});
 		} catch {
-			throw new ServerError(`Cannot reach the Nexora server at ${url}.`);
+			throw new ServerError(`Cannot reach the Arrow server at ${url}.`);
 		}
 		const body = await response.json().catch(() => ({})) as { token?: string; user?: AccountInfo['user']; error?: { message?: string } };
 		if (!response.ok || !body.token || !body.user) {
@@ -288,6 +293,7 @@ export class NexoraClient {
 				tools: request.tools?.length ? request.tools : undefined,
 				temperature: request.temperature,
 				max_tokens: request.maxTokens,
+				reasoning_effort: request.reasoningEffort,
 				stream: true,
 			}),
 		});

@@ -1,5 +1,5 @@
 /**
- * End-to-end tests. They run inside VS Code (see run.mjs) and talk to the real Nexora server and model,
+ * End-to-end tests. They run inside VS Code (see run.mjs) and talk to the real Arrow server and model,
  * so start both servers first. Each agent test takes a minute or two on a local GPU.
  */
 
@@ -128,7 +128,7 @@ export async function run(): Promise<void> {
 		await new Promise(resolve => setTimeout(resolve, 1000));
 		const tabs = chatTabs();
 		assert.equal(tabs.length, before + 2, `expected two new chat tabs, found ${tabs.length - before}`);
-		assert.ok(tabs.every(t => t.label === 'Nexora'), `unexpected titles: ${tabs.map(t => t.label).join(', ')}`);
+		assert.ok(tabs.every(t => t.label === 'Arrow'), `unexpected titles: ${tabs.map(t => t.label).join(', ')}`);
 		await vscode.commands.executeCommand('nexora.newChat');
 		await vscode.window.tabGroups.close(tabs);
 		assert.equal(chatTabs().length, before);

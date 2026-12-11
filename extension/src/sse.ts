@@ -44,7 +44,7 @@ export async function* readServerSentEvents(chunks: AsyncIterable<Uint8Array | s
 	}
 }
 
-/** Maps one streamed chunk to the parts Nexora uses. */
+/** Maps one streamed chunk to the parts Arrow uses. */
 export function toDelta(chunk: any): StreamDelta {
 	const choice = chunk?.choices?.[0];
 	const delta = choice?.delta ?? {};

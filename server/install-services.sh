@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Installs the Nexora servers as systemd services that start with the machine, and starts them now. The Linux
+# Installs the Arrow servers as systemd services that start with the machine, and starts them now. The Linux
 # counterpart of install-services.cmd:
 #   nexora-ai   the AI server, through its supervisor (127.0.0.1:8680, :8681), so admins can turn it on and off
 #   nexora-api  the API server: the web pages, accounts and the admin console (127.0.0.1:8679)
@@ -97,7 +97,7 @@ fi
 node="$(readlink -f "$node")"
 node_version="$("$node" -p 'process.versions.node')"
 "$node" -e 'const [a,b]=process.versions.node.split(".").map(Number); process.exit(a>22||(a===22&&b>=18)?0:1)' \
-	|| die "Node.js $node_version at $node is too old: Nexora needs 22.18 or later."
+	|| die "Node.js $node_version at $node is too old: Arrow needs 22.18 or later."
 
 as_user test -r "$here/ai-server/src/supervisor.mjs" \
 	|| die "$run_user cannot read $here. Put this folder where $run_user can read it (e.g. /opt/nexora), or pass --user."
@@ -180,11 +180,11 @@ install_ai() {
 	fi
 
 	cat > "$unit_dir/nexora-ai.service" <<EOF
-# Nexora AI server: the supervisor (127.0.0.1:8681), which runs the AI server (127.0.0.1:8680) and llama.cpp.
+# Arrow AI server: the supervisor (127.0.0.1:8681), which runs the AI server (127.0.0.1:8680) and llama.cpp.
 # Written by $(esc "$here")/install-services.sh; run it again instead of editing this file.
 
 [Unit]
-Description=Nexora AI server (supervisor, and the model on the GPU)
+Description=Arrow AI server (supervisor, and the model on the GPU)
 After=network-online.target
 Wants=network-online.target
 
@@ -225,11 +225,11 @@ install_api() {
 	find "$dir/data" -maxdepth 1 -type f -exec chown "$run_user:$(id -gn "$run_user")" {} +
 
 	cat > "$unit_dir/nexora-api.service" <<EOF
-# Nexora API server: the web pages, accounts and the admin console (127.0.0.1:8679). Settings from
+# Arrow API server: the web pages, accounts and the admin console (127.0.0.1:8679). Settings from
 # $(esc "$here")/.env when there is one. Written by install-services.sh; run it again instead of editing this file.
 
 [Unit]
-Description=Nexora API server (web pages, accounts, admin console)
+Description=Arrow API server (web pages, accounts, admin console)
 After=network-online.target nexora-ai.service
 Wants=network-online.target
 

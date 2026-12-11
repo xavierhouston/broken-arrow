@@ -1,14 +1,10 @@
 'use client';
 
-// The customer portal at /account: overview, plans and billing, getting Nexora into VS Code, devices, API tokens and profile.
+// The customer portal at /account: overview, plans and billing, getting Arrow into VS Code, devices, API tokens and profile.
 // Separate from the admin console (/admin): every signed-in user has this page; admins also get a link to theirs.
 // Dressed in the landing page's dark neon look (lib/neon.tsx), but kept still: no 3D scenes or animation here.
 
-import Check from '@mui/icons-material/Check';
-import CheckCircle from '@mui/icons-material/CheckCircle';
-import ContentCopy from '@mui/icons-material/ContentCopyOutlined';
-import DownloadOutlined from '@mui/icons-material/DownloadOutlined';
-import RadioButtonUnchecked from '@mui/icons-material/RadioButtonUnchecked';
+import { ArrowRightIcon, ArrowUpIcon, ChatIcon, CheckCircleIcon, CheckIcon, CircleIcon, CopyIcon, DownloadIcon } from './lib/icons';
 import Alert from '@mui/material/Alert';
 import AlertTitle from '@mui/material/AlertTitle';
 import Box from '@mui/material/Box';
@@ -22,6 +18,7 @@ import DialogContent from '@mui/material/DialogContent';
 import DialogTitle from '@mui/material/DialogTitle';
 import IconButton from '@mui/material/IconButton';
 import InputAdornment from '@mui/material/InputAdornment';
+import InputBase from '@mui/material/InputBase';
 import Link from '@mui/material/Link';
 import MenuItem from '@mui/material/MenuItem';
 import Stack from '@mui/material/Stack';
@@ -32,7 +29,8 @@ import TextField from '@mui/material/TextField';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import useMediaQuery from '@mui/material/useMediaQuery';
-import { type ComponentType, type ReactNode, useCallback, useEffect, useState } from 'react';
+import { type ComponentType, type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
+import { loadConversations } from './lib/chatStore';
 import { api, compact, currentAccount, formatDate, goToSignIn, limitText, plural, timeAgo, timeUntil } from './lib/core';
 import { Backdrop, GlowBorder, GradientText, gradient, neon, neonTheme } from './lib/neon';
 import type { Account, Plan, Session, SubscriptionRequest, TokenList, UsageDay, User } from './lib/types';
@@ -114,9 +112,9 @@ function PortalPage() {
 		<>
 			<Backdrop fixed reducedMotion />
 			<Box sx={{ position: 'relative', zIndex: 1 }}>
-				<TopBar home="/" email={user?.email}>
-					<Link href="/" variant="body2" underline="hover" sx={{ display: { xs: 'none', sm: 'inline' } }}>Nexora home</Link>
-					{user?.role === 'admin' && <Link href="/admin" variant="body2" underline="hover">Admin console</Link>}
+				<TopBar home="/" email={user?.email} isAdmin={user?.role === 'admin'}>
+					<Link href="/" variant="body2" underline="hover" sx={{ display: { xs: 'none', sm: 'inline' } }}>Arrow home</Link>
+					<Link href="/chat" variant="body2" underline="hover">Chat</Link>
 				</TopBar>
 				{error && <Box sx={{ p: 3 }}><Alert severity="error">{error.message}</Alert></Box>}
 				{!data && loading && <Loading />}
@@ -203,7 +201,7 @@ function Overview({ account, sessions, days }: TabProps) {
 
 	return (
 		<>
-			<PageHead title={user.name ? <>Hi, <GradientText still>{user.name.split(' ')[0]}</GradientText></> : <>Your <GradientText still>account</GradientText></>} subtitle="Your plan, your usage, and how to get the most out of Nexora." />
+			<PageHead title={user.name ? <>Hi, <GradientText still>{user.name.split(' ')[0]}</GradientText></> : <>Your <GradientText still>account</GradientText></>} subtitle="Your plan, your usage, and how to get the most out of Arrow." />
 			{pendingRequest && (
 				<Alert severity="info" sx={{ mb: 2 }} action={<Button color="inherit" size="small" href="#billing">View</Button>}>
 					{`You asked for the ${pendingRequest.planName} plan ${timeAgo(pendingRequest.createdAt)}. It starts once our team confirms it.`}
@@ -219,6 +217,7 @@ function Overview({ account, sessions, days }: TabProps) {
 				<StatTile label="Tokens, 14 days" value={<GradientText still>{compact(fortnight)}</GradientText>} sub={`${plural(requests, 'request')}`} />
 				<StatTile label="VS Code sign-ins" value={<GradientText still>{editors.length}</GradientText>} sub={editors[0] ? `Last used ${timeAgo(editors[0].lastUsedAt)}` : <Link href="#setup">Connect VS Code</Link>} />
 			</Columns>
+			<ChatPanel userId={user.id} />
 			<Columns sx={{ mt: 2 }}>
 				<Panel title="Usage now" action={<Typography variant="body2" color="text.secondary">Generated tokens</Typography>}>
 					<UsageMeter label="Last 5 hours" window={usage.fiveHour} />
@@ -227,7 +226,7 @@ function Overview({ account, sessions, days }: TabProps) {
 				<Panel title="Last 14 days">
 					{fortnight > 0
 						? <DailyChart days={days} label="Tokens you generated per day, last 14 days" />
-						: <Typography color="text.secondary" sx={{ py: 6, textAlign: 'center' }}>No usage yet. Your daily usage shows here once you use Nexora in VS Code.</Typography>}
+						: <Typography color="text.secondary" sx={{ py: 6, textAlign: 'center' }}>No usage yet. Your daily usage shows here once you use Arrow in VS Code.</Typography>}
 				</Panel>
 			</Columns>
 			<Section title="Getting set up">
@@ -237,20 +236,66 @@ function Overview({ account, sessions, days }: TabProps) {
 	);
 }
 
+/** The dashboard's way into the web chat: ask a question here, or pick up a recent chat. */
+function ChatPanel({ userId }: { userId: number }) {
+	const [question, setQuestion] = useState('');
+	const recent = useMemo(() => loadConversations(userId).sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 4), [userId]);
+	const ask = () => {
+		const text = question.trim();
+		location.href = text ? `/chat?q=${encodeURIComponent(text)}` : '/chat';
+	};
+	return (
+		<Panel title="Chat with Arrow" action={<Button size="small" href="/chat" endIcon={<ArrowRightIcon />}>Open chat</Button>} sx={{ mt: 2 }}>
+			<Box component="form" onSubmit={e => { e.preventDefault(); ask(); }} sx={{
+				display: 'flex', alignItems: 'center', gap: 1, p: 0.75, pl: 2, borderRadius: '16px', border: '1px solid rgba(255,255,255,0.1)',
+				background: 'linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0.03))', transition: 'border-color 0.2s, box-shadow 0.2s',
+				'&:focus-within': { borderColor: `${neon.orange}88`, boxShadow: `0 0 0 4px ${neon.orange}1f, 0 0 28px -8px ${neon.orange}66` },
+			}}>
+				<InputBase fullWidth placeholder="Ask Arrow anything…" value={question} onChange={e => setQuestion(e.target.value)}
+					sx={{ fontSize: 15.5 }} slotProps={{ input: { 'aria-label': 'Ask Arrow', maxLength: 4000 } }} />
+				<IconButton type="submit" aria-label="Ask" disabled={!question.trim()} sx={{
+					width: 36, height: 36, borderRadius: '12px', flexShrink: 0, color: '#1c0b05', background: gradient,
+					boxShadow: `0 6px 18px -6px ${neon.orange}cc`, '&.Mui-disabled': { background: 'rgba(255,255,255,0.06)', color: 'rgba(255,255,255,0.3)', boxShadow: 'none' },
+				}}>
+					<ArrowUpIcon sx={{ fontSize: 20 }} />
+				</IconButton>
+			</Box>
+			{recent.length > 0
+				? (
+					<Box sx={{ mt: 2, display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 1 }}>
+						{recent.map(c => (
+							<Link key={c.id} href={`/chat#${c.id}`} underline="none" color="inherit" sx={{
+								display: 'flex', alignItems: 'center', gap: 1.25, px: 1.5, py: 1.1, borderRadius: 2, border: 1, borderColor: 'divider', minWidth: 0,
+								transition: 'border-color 0.2s, background 0.2s', '&:hover': { borderColor: `${neon.peach}66`, background: 'rgba(255,138,76,0.06)' },
+							}}>
+								<ChatIcon sx={{ fontSize: 18, color: 'text.secondary', flexShrink: 0 }} />
+								<Box sx={{ minWidth: 0 }}>
+									<Typography noWrap sx={{ fontSize: 14, fontWeight: 600 }}>{c.title}</Typography>
+									<Typography variant="caption" color="text.secondary">{timeAgo(c.updatedAt)}</Typography>
+								</Box>
+							</Link>
+						))}
+					</Box>
+				)
+				: <Typography variant="body2" color="text.secondary" sx={{ mt: 1.5 }}>Ask a question in your browser: no VS Code needed. Your chats show here.</Typography>}
+		</Panel>
+	);
+}
+
 function Checklist({ account, sessions, days }: Pick<PortalData, 'account' | 'sessions' | 'days'>) {
 	const connected = sessions.some(s => s.kind !== 'web');
 	const used = days.some(d => d.requests > 0) || account.usage.weekly.requests > 0;
 	const items: [done: boolean, title: string, text: ReactNode][] = [
 		[true, 'Create your account', `Done ${formatDate(account.user.createdAt)}.`],
 		[connected, 'Connect VS Code', connected ? 'VS Code is signed in to your account.' : <>Install the extension and sign in. <Link href="#setup">How to</Link></>],
-		[used, 'Ask Nexora for a change', used ? 'You have used Nexora. Nice.' : 'Start a session in VS Code and describe what you want done.'],
+		[used, 'Ask Arrow for a change', used ? 'You have used Arrow. Nice.' : 'Start a session in VS Code and describe what you want done.'],
 		[account.subscribed || !!account.pendingRequest, 'Pick the plan that fits', account.subscribed ? `You are on ${account.plan?.name}.` : account.pendingRequest ? `${account.pendingRequest.planName} requested.` : <>Need more than {account.plan?.name}? <Link href="#billing">See plans</Link></>],
 	];
 	return (
 		<Card>
 			{items.map(([done, title, text], i) => (
 				<Stack key={title} direction="row" spacing={1.5} sx={{ px: 2.5, py: 1.75, alignItems: 'flex-start', borderTop: i ? 1 : 0, borderColor: 'divider' }}>
-					{done ? <CheckCircle color="primary" sx={{ mt: '1px', filter: `drop-shadow(0 0 6px ${neon.teal}99)` }} /> : <RadioButtonUnchecked sx={{ mt: '1px', color: 'text.disabled' }} />}
+					{done ? <CheckCircleIcon color="primary" sx={{ mt: '1px', filter: `drop-shadow(0 0 6px ${neon.orange}99)` }} /> : <CircleIcon sx={{ mt: '1px', color: 'text.disabled' }} />}
 					<Box>
 						<Typography sx={{ fontWeight: 600 }}>{title}</Typography>
 						<Typography variant="body2" color="text.secondary">{text}</Typography>
@@ -323,7 +368,7 @@ function Billing({ account, requests, reload, requestPlan }: TabProps) {
 							<Box sx={{ height: '100%', display: 'flex', flexDirection: 'column', gap: 1, p: 2.75 }}>
 								<Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
 									<Typography variant="h3" component="h3" sx={{ flex: 1 }}>{p.name}</Typography>
-									{isCurrent && <Box sx={{ background: gradient, color: '#041311', fontSize: 11, fontWeight: 800, px: 1.25, py: 0.35, borderRadius: '999px', letterSpacing: '0.06em' }}>CURRENT</Box>}
+									{isCurrent && <Box sx={{ background: gradient, color: '#1c0b05', fontSize: 11, fontWeight: 800, px: 1.25, py: 0.35, borderRadius: '999px', letterSpacing: '0.06em' }}>CURRENT</Box>}
 									{isPending && <Chip label="Requested" color="warning" variant="outlined" />}
 								</Stack>
 								{(p.price || p.isDefault) && <Typography sx={{ fontSize: 28, fontWeight: 800, letterSpacing: '-0.03em' }}>{isCurrent ? <GradientText still>{p.price || freePriceLabel(p)}</GradientText> : p.price || freePriceLabel(p)}</Typography>}
@@ -332,7 +377,7 @@ function Billing({ account, requests, reload, requestPlan }: TabProps) {
 								<Stack component="ul" spacing={1} sx={{ m: 0, p: 0, listStyle: 'none', fontSize: 14 }}>
 									{[`${limitText(p.fiveHourTokens)} per 5 hours`, `${limitText(p.weeklyTokens)} per week`].map(text => (
 										<Stack component="li" key={text} direction="row" spacing={1.25} sx={{ alignItems: 'center' }}>
-											<Box sx={{ width: 20, height: 20, borderRadius: '50%', display: 'grid', placeItems: 'center', bgcolor: `${neon.teal}22`, color: neon.teal }}><Check sx={{ fontSize: 14 }} /></Box>
+											<Box sx={{ width: 20, height: 20, borderRadius: '50%', display: 'grid', placeItems: 'center', bgcolor: `${neon.orange}22`, color: neon.orange }}><CheckIcon sx={{ fontSize: 14 }} /></Box>
 											<span>{text}</span>
 										</Stack>
 									))}
@@ -369,7 +414,7 @@ function RequestDialog({ plan, account, onClose }: { plan: Plan; account: Accoun
 	return (
 		<FormDialog title={renewing ? `Renew ${plan.name}` : `Subscribe to ${plan.name}`} submitText="Send request" onClose={onClose}
 			onSubmit={values => api('/api/me/subscription', { method: 'POST', body: { planId: plan.id, months: Number(values.months), note: values.note } })}>
-			<Box sx={{ p: 2, borderRadius: '14px', bgcolor: 'rgba(255,255,255,0.04)', border: `1px solid ${neon.teal}33` }}>
+			<Box sx={{ p: 2, borderRadius: '14px', bgcolor: 'rgba(255,255,255,0.04)', border: `1px solid ${neon.orange}33` }}>
 				<Stack direction="row" sx={{ alignItems: 'baseline', gap: 1 }}>
 					<Typography sx={{ fontWeight: 650, flex: 1 }}>{plan.name}</Typography>
 					{plan.price && <Typography sx={{ fontWeight: 650 }}>{plan.price}</Typography>}
@@ -408,11 +453,11 @@ function Setup({ account, sessions }: TabProps) {
 
 	const steps = [
 		{
-			title: 'Install the Nexora extension',
+			title: 'Install the Arrow extension',
 			body: (
 				<>
 					{ext ? (
-						<Button variant="contained" href={ext.url} startIcon={<DownloadOutlined />} sx={{ mb: 1.5 }}>{`Download nexora.vsix${ext.version ? ` ${ext.version}` : ''} (${fileSize(ext.size)})`}</Button>
+						<Button variant="contained" href={ext.url} startIcon={<DownloadIcon />} sx={{ mb: 1.5 }}>{`Download nexora.vsix${ext.version ? ` ${ext.version}` : ''} (${fileSize(ext.size)})`}</Button>
 					) : (
 						<Alert severity="info" sx={{ mb: 1.5 }}>Ask your administrator for the extension file, nexora.vsix.</Alert>
 					)}
@@ -428,7 +473,7 @@ function Setup({ account, sessions }: TabProps) {
 			body: (
 				<>
 					<Typography variant="body2" color="text.secondary">
-						Press <b>Ctrl+Shift+P</b>, run <b>Nexora: Connect to Server</b>, enter this address and choose <b>Sign in with your Nexora account</b>:
+						Press <b>Ctrl+Shift+P</b>, run <b>Arrow: Connect to Server</b>, enter this address and choose <b>Sign in with your Arrow account</b>:
 					</Typography>
 					<CopyField value={server} onCopy={copy} />
 				</>
@@ -438,7 +483,7 @@ function Setup({ account, sessions }: TabProps) {
 			title: 'Authorize VS Code',
 			body: (
 				<Typography variant="body2" color="text.secondary">
-					Your browser opens. Sign in if asked, then click <b>Authorize</b>. If VS Code does not take over, copy the code the page shows and run <b>Nexora: Enter Sign-In Code</b>.
+					Your browser opens. Sign in if asked, then click <b>Authorize</b>. If VS Code does not take over, copy the code the page shows and run <b>Arrow: Enter Sign-In Code</b>.
 				</Typography>
 			),
 		},
@@ -446,7 +491,7 @@ function Setup({ account, sessions }: TabProps) {
 			title: 'Start a session',
 			body: (
 				<Typography variant="body2" color="text.secondary">
-					Click the Nexora icon in the activity bar and choose <b>New session</b>, or press <b>Ctrl+Alt+Shift+A</b>. Describe the change you want; Nexora shows each edit as a diff and asks before it runs commands.
+					Click the Arrow icon in the activity bar and choose <b>New session</b>, or press <b>Ctrl+Alt+Shift+A</b>. Describe the change you want; Arrow shows each edit as a diff and asks before it runs commands.
 				</Typography>
 			),
 		},
@@ -454,7 +499,7 @@ function Setup({ account, sessions }: TabProps) {
 
 	return (
 		<>
-			<PageHead title={<>Get <GradientText still>started</GradientText></>} subtitle="Install Nexora in VS Code and connect it to your account." />
+			<PageHead title={<>Get <GradientText still>started</GradientText></>} subtitle="Install Arrow in VS Code and connect it to your account." />
 			{editors.length > 0 && (
 				<Alert severity="success" sx={{ mb: 2 }}>{`VS Code is connected: ${plural(editors.length, 'sign-in')}, last used ${timeAgo(editors[0].lastUsedAt)}.`}</Alert>
 			)}
@@ -462,7 +507,7 @@ function Setup({ account, sessions }: TabProps) {
 				{steps.map((step, i) => (
 					<Card key={step.title}>
 						<CardContent sx={{ display: 'flex', gap: 2, p: 2.5, '&:last-child': { pb: 2.5 } }}>
-							<Box sx={{ width: 34, height: 34, flexShrink: 0, borderRadius: '10px', display: 'grid', placeItems: 'center', background: gradient, color: '#041311', fontWeight: 800, fontFamily: monoFont, boxShadow: `0 0 20px -4px ${neon.teal}aa` }}>{String(i + 1).padStart(2, '0')}</Box>
+							<Box sx={{ width: 34, height: 34, flexShrink: 0, borderRadius: '10px', display: 'grid', placeItems: 'center', background: gradient, color: '#1c0b05', fontWeight: 800, fontFamily: monoFont, boxShadow: `0 0 20px -4px ${neon.orange}aa` }}>{String(i + 1).padStart(2, '0')}</Box>
 							<Box sx={{ flex: 1, minWidth: 0 }}>
 								<Typography variant="h2" component="h2" sx={{ mb: 1, mt: 0.5 }}>{step.title}</Typography>
 								{step.body}
@@ -487,7 +532,7 @@ function CopyField({ value, onCopy }: { value: string; onCopy: (text: string) =>
 				input: {
 					endAdornment: (
 						<InputAdornment position="end">
-							<Tooltip title="Copy"><IconButton edge="end" size="small" aria-label={`Copy ${value}`} onClick={() => onCopy(value)}><ContentCopy fontSize="small" /></IconButton></Tooltip>
+							<Tooltip title="Copy"><IconButton edge="end" size="small" aria-label={`Copy ${value}`} onClick={() => onCopy(value)}><CopyIcon fontSize="small" /></IconButton></Tooltip>
 						</InputAdornment>
 					),
 				},
@@ -598,14 +643,14 @@ function Tokens() {
 
 	return (
 		<>
-			<PageHead title={<>API <GradientText still>tokens</GradientText></>} subtitle="Tokens that let scripts and other tools use Nexora as you, without your password.">
+			<PageHead title={<>API <GradientText still>tokens</GradientText></>} subtitle="Tokens that let scripts and other tools use Arrow as you, without your password.">
 				<Tooltip title={full ? `You have the most tokens you can have (${data!.max}). Revoke one first.` : ''}>
 					<span><Button variant="contained" disabled={!data || full} onClick={create}>New token</Button></span>
 				</Tooltip>
 			</PageHead>
 			{error && <Alert severity="error" sx={{ mb: 2 }}>{error.message}</Alert>}
 			{!data && loading ? <Loading /> : (
-				<DataTable columns={['Name', 'Created', 'Last used', 'Expires', '']} empty="You have no API tokens. Make one to use Nexora from scripts and other tools."
+				<DataTable columns={['Name', 'Created', 'Last used', 'Expires', '']} empty="You have no API tokens. Make one to use Arrow from scripts and other tools."
 					rows={tokens.map(t => ({
 						key: t.id,
 						cells: [
@@ -615,7 +660,7 @@ function Tokens() {
 							t.expiresAt ? <TwoLines main={formatDate(t.expiresAt)} sub={`in ${timeUntil(t.expiresAt)}`} /> : 'Never',
 							<Stack direction="row" spacing={1} sx={{ justifyContent: 'flex-end' }}>
 								<Tooltip title={t.copyable ? '' : 'This token was made before copying was possible. Make a new one if you need it.'}>
-									<span><Button size="small" startIcon={<ContentCopy fontSize="small" />} disabled={!t.copyable} onClick={() => copyToken(t)}>Copy</Button></span>
+									<span><Button size="small" startIcon={<CopyIcon fontSize="small" />} disabled={!t.copyable} onClick={() => copyToken(t)}>Copy</Button></span>
 								</Tooltip>
 								<Button size="small" color="error" onClick={() => revoke(t)}>Revoke</Button>
 							</Stack>,
@@ -644,7 +689,7 @@ function TokenDialog({ token, name, isNew = false, onClose }: { token: string; n
 			<DialogTitle>{name ? `Your token "${name}"` : 'Your token'}</DialogTitle>
 			<DialogContent>
 				<Alert severity="info" sx={{ mb: 2 }}>
-					{isNew ? 'Copy it now. You can copy it again later from this page with your password. ' : ''}Keep it secret: anyone who has it can use Nexora as you.
+					{isNew ? 'Copy it now. You can copy it again later from this page with your password. ' : ''}Keep it secret: anyone who has it can use Arrow as you.
 				</Alert>
 				<CopyField value={token} onCopy={copy} />
 			</DialogContent>

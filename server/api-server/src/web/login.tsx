@@ -3,7 +3,7 @@
 // Sign in, create an account, and authorize VS Code (the browser half of the extension's sign-in).
 // Dressed in the landing page's dark neon look (lib/neon.tsx), like the portal and the admin console, and kept still.
 
-import CheckCircleOutline from '@mui/icons-material/CheckCircleOutlineOutlined';
+import { CheckCircleIcon } from './lib/icons';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
@@ -12,11 +12,11 @@ import Link from '@mui/material/Link';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
-import { type FormEvent, useEffect, useState } from 'react';
+import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { api, currentAccount } from './lib/core';
 import { Backdrop, GlowBorder, GradientText, neon, neonTheme } from './lib/neon';
 import type { Account } from './lib/types';
-import { Loading, Logo, PageRoot, UserAvatar } from './lib/ui';
+import { Brand, Loading, PageRoot, UserAvatar } from './lib/ui';
 
 /** What VS Code sends along when it opens this page to sign in. */
 interface EditorSignIn {
@@ -84,16 +84,16 @@ function LoginPage() {
 			} else {
 				setView({ kind: location.pathname === '/register' || params.get('mode') === 'register' ? 'register' : 'signin' });
 			}
-		}, (err: Error) => setView({ kind: 'error', message: `Cannot reach the Nexora server: ${err.message}` }));
+		}, (err: Error) => setView({ kind: 'error', message: `Cannot reach the Arrow server: ${err.message}` }));
 	}, []); // eslint-disable-line react-hooks/exhaustive-deps
 
 	const headings: Record<View['kind'], [string, string]> = {
-		loading: ['Welcome to Nexora', "Your team's AI coding agent"],
-		error: ['Welcome to Nexora', "Your team's AI coding agent"],
-		signin: editor ? ['Sign in to Nexora', 'to continue to Nexora in VS Code'] : ['Welcome back', 'Sign in to your Nexora account'],
-		register: editor ? ['Create your Nexora account', 'to continue to Nexora in VS Code'] : ['Create your Nexora account', 'Use Nexora in VS Code with your own account'],
-		authorize: ['Authorize Nexora for VS Code', 'VS Code is asking to use your Nexora account'],
-		done: ['You are signed in', 'Return to VS Code to start using Nexora'],
+		loading: ['Welcome to Arrow', "Your team's AI coding agent"],
+		error: ['Welcome to Arrow', "Your team's AI coding agent"],
+		signin: editor ? ['Sign in to Arrow', 'to continue to Arrow in VS Code'] : ['Welcome back', 'Sign in to your Arrow account'],
+		register: editor ? ['Create your Arrow account', 'to continue to Arrow in VS Code'] : ['Create your Arrow account', 'Use Arrow in VS Code with your own account'],
+		authorize: ['Authorize Arrow for VS Code', 'VS Code is asking to use your Arrow account'],
+		done: ['You are signed in', 'Return to VS Code to start using Arrow'],
 		cancelled: ['Sign-in cancelled', 'You can close this tab.'],
 	};
 	const footers: Partial<Record<View['kind'], string>> = {
@@ -107,7 +107,7 @@ function LoginPage() {
 		<>
 		<Backdrop fixed reducedMotion />
 		<Container maxWidth="xs" sx={{ position: 'relative', zIndex: 1, minHeight: '100vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', py: 6 }}>
-			<Link href="/" aria-label="Nexora home" sx={{ display: 'block', borderRadius: '12px', filter: `drop-shadow(0 0 14px ${neon.teal}aa)` }}><Logo size={48} /></Link>
+			<Link href="/" aria-label="Arrow home" underline="none" sx={{ display: 'block', borderRadius: '12px' }}><Brand size={34} /></Link>
 			<Typography variant="h1" component="h1" sx={{ mt: 2.5, textAlign: 'center' }}>
 				{title.slice(0, split + 1)}<GradientText still>{title.slice(split + 1)}</GradientText>
 			</Typography>
@@ -123,7 +123,7 @@ function LoginPage() {
 				</Box>
 			</GlowBorder>
 			{footers[view.kind] && <Typography variant="body2" color="text.secondary" sx={{ mt: 2.5, textAlign: 'center' }}>{footers[view.kind]}</Typography>}
-			{!editor && <Link href="/" variant="body2" underline="hover" sx={{ mt: 2.5, color: 'text.secondary', '&:hover': { color: neon.teal } }}>← Back to Nexora home</Link>}
+			{!editor && <Link href="/" variant="body2" underline="hover" sx={{ mt: 2.5, color: 'text.secondary', '&:hover': { color: neon.orange } }}>← Back to Arrow home</Link>}
 		</Container>
 		</>
 	);
@@ -173,7 +173,7 @@ function SignInForm({ link, register, onMode, onSignedIn }: {
 				<Button type="submit" variant="contained" size="large" fullWidth disabled={busy}>{register ? 'Create account' : 'Continue'}</Button>
 				{error && <Alert severity="error" role="alert">{error}</Alert>}
 				<Typography variant="body2" color="text.secondary" sx={{ textAlign: 'center' }}>
-					{register ? 'Already have an account? ' : 'New to Nexora? '}
+					{register ? 'Already have an account? ' : 'New to Arrow? '}
 					<Link component="button" type="button" onClick={() => onMode(register ? 'signin' : 'register')} sx={{ verticalAlign: 'baseline' }}>
 						{register ? 'Sign in' : 'Create an account'}
 					</Link>
@@ -236,8 +236,13 @@ function Done({ code, redirect }: AuthorizeResult) {
 	const [showManual, setShowManual] = useState(!redirect);
 	const [copied, setCopied] = useState(false);
 
+	const handedBack = useRef(false);
+
+	// Hand the code back to VS Code once. React runs effects twice in development, and a second vscode:// link
+	// would reach VS Code after the sign-in finished and look like a failed one.
 	useEffect(() => {
-		if (redirect) {
+		if (redirect && !handedBack.current) {
+			handedBack.current = true;
 			location.href = redirect;
 		}
 	}, [redirect]);
@@ -249,7 +254,7 @@ function Done({ code, redirect }: AuthorizeResult) {
 
 	return (
 		<Stack spacing={2} sx={{ alignItems: 'center', textAlign: 'center' }}>
-			<CheckCircleOutline sx={{ fontSize: 52, color: neon.teal, filter: `drop-shadow(0 0 12px ${neon.teal}aa)` }} />
+			<CheckCircleIcon sx={{ fontSize: 52, color: neon.orange, filter: `drop-shadow(0 0 12px ${neon.orange}aa)` }} />
 			<Typography>{redirect ? 'Your browser is handing the sign-in back to VS Code. You can close this tab.' : 'Copy the code below into VS Code.'}</Typography>
 			{redirect && !showManual && <Link component="button" type="button" variant="body2" onClick={() => setShowManual(true)}>VS Code did not open?</Link>}
 			{showManual && (

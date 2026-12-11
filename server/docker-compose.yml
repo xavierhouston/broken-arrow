@@ -1,7 +1,7 @@
-# Nexora API server in Docker, for development on this PC. Start with:  docker compose up -d --build   (from this folder)
+# Arrow API server in Docker, for development on this PC. Start with:  docker compose up -d --build   (from this folder)
 # For production on a server, see docker-compose.prod.yml.
 #
-#   Nexora IDE ──▶ api-server (Docker, localhost:8679) ──▶ ai-server (Windows host, :8680, GPU) ──▶ llama.cpp
+#   Arrow IDE ──▶ api-server (Docker, localhost:8679) ──▶ ai-server (Windows host, :8680, GPU) ──▶ llama.cpp
 #                      │
 #                      └──▶ mysql (Docker, accounts, plans, usage)
 #

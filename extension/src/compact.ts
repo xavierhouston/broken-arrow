@@ -14,7 +14,7 @@ const minMessagesBetween = 4;
 /** Marks the message that carries a summary, so a later compaction can recognise it. */
 export const summaryTag = 'conversation-summary';
 
-const instructions = `You are summarizing a conversation between a developer and Nexora, an AI coding agent working in their VS Code workspace. \
+const instructions = `You are summarizing a conversation between a developer and Arrow, an AI coding agent working in their VS Code workspace. \
 The summary will replace the conversation, so the agent can carry on the work from it alone. Keep every detail needed to continue; drop what is not.
 
 Write the summary in Markdown with these sections:

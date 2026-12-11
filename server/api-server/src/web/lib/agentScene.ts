@@ -42,8 +42,8 @@ const terminalLines = ['$ npm test', '', '✓ accepts a valid email', '✓ rejec
 
 function palette(dark: boolean) {
 	return dark
-		? { accent: '#2bb8a6', accentSoft: '#4fd0bf', card: '#262522', bar: '#1f1e1b', border: '#3a3934', text: '#ecebe6', muted: '#a19f97', code: ['#6b6962', '#7fa7d9', '#c792ea', '#a19f97'], add: '#6fcf7e', del: '#f07a6c', term: '#141412' }
-		: { accent: '#1a8f81', accentSoft: '#2bb8a6', card: '#ffffff', bar: '#f1efe9', border: '#e3e1da', text: '#1d1c1a', muted: '#6b6962', code: ['#c9c6bd', '#7fa7d9', '#b48ad6', '#a9a69d'], add: '#2f8a3e', del: '#c0392b', term: '#1d1c1a' };
+		? { accent: '#ff6a2b', accentSoft: '#ff8f5a', card: '#262522', bar: '#1f1e1b', border: '#3a3934', text: '#ecebe6', muted: '#a19f97', code: ['#6b6962', '#7fa7d9', '#c792ea', '#a19f97'], add: '#6fcf7e', del: '#f07a6c', term: '#141412' }
+		: { accent: '#d9480f', accentSoft: '#ff6a2b', card: '#ffffff', bar: '#f1efe9', border: '#e3e1da', text: '#1d1c1a', muted: '#6b6962', code: ['#c9c6bd', '#7fa7d9', '#b48ad6', '#a9a69d'], add: '#2f8a3e', del: '#c0392b', term: '#1d1c1a' };
 }
 
 /** A small seeded random generator, so every file looks the same on every visit. */
@@ -161,12 +161,12 @@ function drawAgent(canvas: HTMLCanvasElement, colors: Colors, stage: number, lab
 	ctx.fillStyle = dark ? 'rgba(10, 14, 24, 0.92)' : 'rgba(255, 255, 255, 0.95)';
 	ctx.fill();
 	const edge = ctx.createLinearGradient(0, 0, w, h);
-	edge.addColorStop(0, '#2ee6c5');
-	edge.addColorStop(0.5, '#38bdf8');
-	edge.addColorStop(1, '#8b5cf6');
+	edge.addColorStop(0, '#fc550e');
+	edge.addColorStop(0.5, '#ff8a4c');
+	edge.addColorStop(1, '#c2410c');
 	ctx.lineWidth = 7;
 	ctx.strokeStyle = edge;
-	ctx.shadowColor = '#2ee6c5';
+	ctx.shadowColor = '#fc550e';
 	ctx.shadowBlur = 30;
 	ctx.stroke();
 	// The glyph
@@ -174,9 +174,9 @@ function drawAgent(canvas: HTMLCanvasElement, colors: Colors, stage: number, lab
 	ctx.textAlign = 'center';
 	ctx.textBaseline = 'middle';
 	const text = ctx.createLinearGradient(110, 0, w - 110, 0);
-	text.addColorStop(0, '#2ee6c5');
-	text.addColorStop(0.5, '#38bdf8');
-	text.addColorStop(1, '#8b5cf6');
+	text.addColorStop(0, '#fc550e');
+	text.addColorStop(0.5, '#ff8a4c');
+	text.addColorStop(1, '#c2410c');
 	ctx.fillStyle = text;
 	ctx.shadowBlur = 26;
 	ctx.fillText('</>', w / 2, h * 0.43);
@@ -188,7 +188,7 @@ function drawAgent(canvas: HTMLCanvasElement, colors: Colors, stage: number, lab
 	const x = w / 2 - width / 2 + 16;
 	ctx.beginPath();
 	ctx.arc(x - 28, h * 0.74, 9, 0, Math.PI * 2);
-	ctx.fillStyle = stage === 3 ? '#4ade80' : '#2ee6c5';
+	ctx.fillStyle = stage === 3 ? '#4ade80' : '#fc550e';
 	ctx.fill();
 	ctx.fillStyle = dark ? '#cfe3f2' : colors.text;
 	ctx.textAlign = 'left';
@@ -264,13 +264,13 @@ export function startAgentScene(canvasElement: HTMLCanvasElement,
 	const core = new Group();
 	const chip = canvasCard(512, 512, 3.1);
 	core.add(chip.mesh);
-	const coreGlow = new Sprite(new SpriteMaterial({ map: dotTexture(), color: new Color('#2ee6c5'), transparent: true, opacity: dark ? 0.35 : 0.18, blending: AdditiveBlending, depthWrite: false }));
+	const coreGlow = new Sprite(new SpriteMaterial({ map: dotTexture(), color: new Color('#fc550e'), transparent: true, opacity: dark ? 0.35 : 0.18, blending: AdditiveBlending, depthWrite: false }));
 	coreGlow.scale.setScalar(6.2);
 	coreGlow.position.z = -0.4;
 	core.add(coreGlow);
 	const symbolNames = ['{ }', '=>', '( )', ';', '[ ]', 'fn', '&&', '++', '</>', '#'];
 	const symbolTextures = symbolNames.map(symbolTexture);
-	const tints = ['#2ee6c5', '#38bdf8', '#8b5cf6', '#ec4899'];
+	const tints = ['#fc550e', '#ff8a4c', '#c2410c', '#fdba74'];
 	const orbits = ([[2.35, 1.15, 0.25, 6], [2.8, 1.35, -0.35, 4]] as [number, number, number, number][]).map(([radius, tilt, roll, count], k) => {
 		const holder = new Group();
 		holder.rotation.set(tilt, 0, roll);

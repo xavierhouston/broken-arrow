@@ -1,4 +1,4 @@
-# Runs the Nexora AI server at startup on a Windows server, as a scheduled task (NexoraAiServer).
+# Runs the Arrow AI server at startup on a Windows server, as a scheduled task (NexoraAiServer).
 # The task runs the supervisor (:8681), which runs the AI server (:8680), starts it again if it crashes,
 # and lets admins turn it on and off in the admin console.
 #

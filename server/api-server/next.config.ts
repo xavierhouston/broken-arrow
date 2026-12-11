@@ -1,7 +1,7 @@
 import type { NextConfig } from 'next';
 
 /**
- * The Nexora API server as a Next.js app: the web pages (src/app, src/web) and the API (src/app route handlers, which
+ * The Arrow API server as a Next.js app: the web pages (src/app, src/web) and the API (src/app route handlers, which
  * hand requests to src/server/api.ts). scripts/start.mjs runs the standalone build on NEXORA_API_HOST:NEXORA_API_PORT.
  */
 const nextConfig: NextConfig = {

@@ -15,7 +15,7 @@ export async function setExpertOffload(client: NexoraClient, refresh: () => Prom
 	try {
 		models = await client.models();
 	} catch (err) {
-		void vscode.window.showErrorMessage(`Nexora: could not list the server's models. ${(err as Error).message}`);
+		void vscode.window.showErrorMessage(`Arrow: could not list the server's models. ${(err as Error).message}`);
 		return;
 	}
 	const model = await pickModel(models);
@@ -51,30 +51,30 @@ export async function setExpertOffload(client: NexoraClient, refresh: () => Prom
 	try {
 		state = await client.setExpertOffload(model.id, choice.enabled);
 	} catch (err) {
-		void vscode.window.showErrorMessage(`Nexora: could not change expert offload. ${(err as Error).message}`);
+		void vscode.window.showErrorMessage(`Arrow: could not change expert offload. ${(err as Error).message}`);
 		return;
 	}
 	const turned = `Expert offload is ${state.enabled ? 'on' : 'off'} for ${model.id}`;
 	if (!state.reloading) {
-		void vscode.window.showInformationMessage(`Nexora: ${turned}. It takes effect the next time the model loads.`);
+		void vscode.window.showInformationMessage(`Arrow: ${turned}. It takes effect the next time the model loads.`);
 		return;
 	}
 
 	const engine = await vscode.window.withProgress(
-		{ location: vscode.ProgressLocation.Notification, title: `Nexora: ${turned}. Reloading the model…` },
+		{ location: vscode.ProgressLocation.Notification, title: `Arrow: ${turned}. Reloading the model…` },
 		() => waitForEngine(client));
 	void refresh();
 	if (engine === 'ready') {
-		void vscode.window.showInformationMessage(`Nexora: ${turned}. The model is loaded again.`);
+		void vscode.window.showInformationMessage(`Arrow: ${turned}. The model is loaded again.`);
 	} else {
-		void vscode.window.showWarningMessage(`Nexora: ${turned}, but the model did not load again (${engine}). Run "Nexora: Show Server Status", or check the AI server's log in the admin console.`);
+		void vscode.window.showWarningMessage(`Arrow: ${turned}, but the model did not load again (${engine}). Run "Arrow: Show Server Status", or check the AI server's log in the admin console.`);
 	}
 }
 
 /** The loaded model, the only model, or the one the user picks. */
 async function pickModel(models: ServerModel[]): Promise<ServerModel | undefined> {
 	if (models.length === 0) {
-		void vscode.window.showWarningMessage('Nexora: the server has no models.');
+		void vscode.window.showWarningMessage('Arrow: the server has no models.');
 		return undefined;
 	}
 	if (models.length === 1) {

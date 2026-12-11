@@ -1,4 +1,4 @@
-# systemd unit for the Nexora AI server on a Linux production server. It runs the supervisor (:8681), which runs the
+# systemd unit for the Arrow AI server on a Linux production server. It runs the supervisor (:8681), which runs the
 # AI server (:8680) and lets admins turn it on and off in the admin console.
 #
 #   sudo cp deploy/nexora-ai.service /etc/systemd/system/
@@ -9,7 +9,7 @@
 # llama-server must be a CUDA build: put it in server/ai-server/runtime/ or on PATH (see ai-server/README.md).
 
 [Unit]
-Description=Nexora AI server (local model on the GPU)
+Description=Arrow AI server (local model on the GPU)
 After=network-online.target
 Wants=network-online.target
 

@@ -11,6 +11,7 @@ const pages = {
 	login: dynamic(() => import('@/web/login'), { ssr: false }),
 	account: dynamic(() => import('@/web/account'), { ssr: false }),
 	admin: dynamic(() => import('@/web/admin'), { ssr: false }),
+	chat: dynamic(() => import('@/web/chat'), { ssr: false }),
 };
 
 export type PageName = keyof typeof pages;

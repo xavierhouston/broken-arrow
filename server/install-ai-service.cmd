@@ -1,5 +1,5 @@
 @echo off
-rem Installs the Nexora AI server as a scheduled task (NexoraAiServer) that starts with Windows, and starts it now.
+rem Installs the Arrow AI server as a scheduled task (NexoraAiServer) that starts with Windows, and starts it now.
 rem The task runs the supervisor, so admins can turn the AI server on and off in the admin console.
 rem Double-click it; it asks for administrator rights. Run it again after moving this folder or changing Node.js.
 rem   install-ai-service.cmd             install or update, and start

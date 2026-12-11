@@ -27,11 +27,11 @@ interface Task {
 	length: number;
 }
 
-export const neon = { teal: '#2ee6c5', cyan: '#38bdf8', violet: '#8b5cf6', pink: '#ec4899' };
+export const neon = { orange: '#fc550e', peach: '#ff8a4c', rust: '#c2410c', amber: '#fdba74' };
 
 const mono = '"Cascadia Code", "JetBrains Mono", ui-monospace, Consolas, "Courier New", monospace';
 const colors = {
-	comment: '#5f7189', string: '#2ee6c5', number: '#fbbf24', keyword: '#c084fc', fn: '#38bdf8', ident: '#e2e8f0', punct: '#8da2bb',
+	comment: '#5f7189', string: '#fc550e', number: '#fbbf24', keyword: '#c084fc', fn: '#ff8a4c', ident: '#e2e8f0', punct: '#8da2bb',
 	text: '#e2e8f0', muted: '#7d8ba1', ok: '#4ade80',
 };
 
@@ -125,15 +125,15 @@ function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
 
 /** A dark glass window with a glowing gradient edge and a title bar. Returns the y where content starts. */
 function drawWindow(ctx: CanvasRenderingContext2D, w: number, h: number, title: string,
-	{ accent = neon.teal, badge = null }: { accent?: string; badge?: { text: string; color: string; background: string } | null } = {}): number {
+	{ accent = neon.orange, badge = null }: { accent?: string; badge?: { text: string; color: string; background: string } | null } = {}): number {
 	ctx.clearRect(0, 0, w, h);
 	roundRect(ctx, 6, 6, w - 12, h - 12, 22);
 	ctx.fillStyle = 'rgba(9, 13, 24, 0.9)';
 	ctx.fill();
 	const edge = ctx.createLinearGradient(0, 0, w, h);
 	edge.addColorStop(0, accent);
-	edge.addColorStop(0.55, 'rgba(56, 189, 248, 0.35)');
-	edge.addColorStop(1, neon.violet);
+	edge.addColorStop(0.55, 'rgba(255,138,76, 0.35)');
+	edge.addColorStop(1, neon.rust);
 	ctx.lineWidth = 3;
 	ctx.strokeStyle = edge;
 	ctx.stroke();
@@ -175,7 +175,7 @@ function drawEditor(canvas: HTMLCanvasElement, task: Task, typed: number, { curs
 	const top = drawWindow(ctx, w, canvas.height, task.file, {
 		badge: done
 			? { text: 'tests passed', color: colors.ok, background: 'rgba(74, 222, 128, 0.12)' }
-			: { text: 'Nexora is editing', color: neon.teal, background: 'rgba(46, 230, 197, 0.12)' },
+			: { text: 'Arrow is editing', color: neon.orange, background: 'rgba(252,85,14, 0.12)' },
 	});
 	const lineHeight = 40;
 	ctx.font = `400 23px ${mono}`;
@@ -188,7 +188,7 @@ function drawEditor(canvas: HTMLCanvasElement, task: Task, typed: number, { curs
 		const shown = Math.max(0, Math.min(lineLength, left));
 		const isCurrent = !done && left >= 0 && left <= lineLength;
 		if (isCurrent) {
-			ctx.fillStyle = 'rgba(56, 189, 248, 0.08)';
+			ctx.fillStyle = 'rgba(255,138,76, 0.08)';
 			ctx.fillRect(10, y - lineHeight / 2, w - 20, lineHeight);
 		}
 		// Gutter: the line number, and a green bar on lines the agent has written.
@@ -218,8 +218,8 @@ function drawEditor(canvas: HTMLCanvasElement, task: Task, typed: number, { curs
 		left -= lineLength + 1;
 	});
 	if (cursor && cursorOn) {
-		ctx.fillStyle = neon.teal;
-		ctx.shadowColor = neon.teal;
+		ctx.fillStyle = neon.orange;
+		ctx.shadowColor = neon.orange;
 		ctx.shadowBlur = 14;
 		ctx.fillRect(cursor[0] + 2, cursor[1] - 15, 12, 30);
 		ctx.shadowBlur = 0;
@@ -228,11 +228,11 @@ function drawEditor(canvas: HTMLCanvasElement, task: Task, typed: number, { curs
 
 function drawTerminal(canvas: HTMLCanvasElement, task: Task, shown: number): void {
 	const ctx = canvas.getContext('2d')!;
-	const top = drawWindow(ctx, canvas.width, canvas.height, 'terminal', { accent: neon.violet });
+	const top = drawWindow(ctx, canvas.width, canvas.height, 'terminal', { accent: neon.rust });
 	ctx.font = `400 22px ${mono}`;
 	ctx.textBaseline = 'middle';
 	task.terminal.slice(0, shown).forEach((line, row) => {
-		ctx.fillStyle = line.startsWith('>') ? neon.teal : line.startsWith('$') ? colors.text : line.includes('✓') || line.includes('passed') ? colors.ok : colors.muted;
+		ctx.fillStyle = line.startsWith('>') ? neon.orange : line.startsWith('$') ? colors.text : line.includes('✓') || line.includes('passed') ? colors.ok : colors.muted;
 		ctx.fillText(line, 28, top + 32 + row * 36);
 	});
 }
@@ -240,7 +240,7 @@ function drawTerminal(canvas: HTMLCanvasElement, task: Task, shown: number): voi
 function drawTree(canvas: HTMLCanvasElement, task: Task): void {
 	const ctx = canvas.getContext('2d')!;
 	const { width: w } = canvas;
-	const top = drawWindow(ctx, w, canvas.height, 'explorer', { accent: neon.cyan });
+	const top = drawWindow(ctx, w, canvas.height, 'explorer', { accent: neon.peach });
 	ctx.font = `400 22px ${mono}`;
 	ctx.textBaseline = 'middle';
 	let folder = '';
@@ -252,10 +252,10 @@ function drawTree(canvas: HTMLCanvasElement, task: Task): void {
 		const active = (depth ? `${folder}/${name}` : name) === task.file;
 		if (active) {
 			roundRect(ctx, 16, y - 17, w - 32, 34, 8);
-			ctx.fillStyle = 'rgba(46, 230, 197, 0.14)';
+			ctx.fillStyle = 'rgba(252,85,14, 0.14)';
 			ctx.fill();
 		}
-		ctx.fillStyle = isFolder ? colors.fn : active ? neon.teal : colors.muted;
+		ctx.fillStyle = isFolder ? colors.fn : active ? neon.orange : colors.muted;
 		ctx.fillText(`${isFolder ? '▾ ' : '  '}${name}`, 28 + depth * 26, y);
 	});
 }
@@ -329,7 +329,7 @@ export function startHeroScene(canvasElement: HTMLCanvasElement, { reducedMotion
 		stack.add(mesh);
 	}
 	// Soft colored light behind the windows.
-	([[neon.teal, -1.2, 0.8, 7.5, 0.22], [neon.violet, 2, -1.2, 7, 0.22], [neon.cyan, -2, -2.2, 4, 0.16]] as [string, number, number, number, number][]).forEach(([color, x, y, size, opacity]) => {
+	([[neon.orange, -1.2, 0.8, 7.5, 0.22], [neon.rust, 2, -1.2, 7, 0.22], [neon.peach, -2, -2.2, 4, 0.16]] as [string, number, number, number, number][]).forEach(([color, x, y, size, opacity]) => {
 		const light = new Sprite(new SpriteMaterial({ map: glow, color, transparent: true, opacity, blending: AdditiveBlending, depthWrite: false }));
 		light.position.set(x, y, -2);
 		light.scale.setScalar(size);
@@ -339,7 +339,7 @@ export function startHeroScene(canvasElement: HTMLCanvasElement, { reducedMotion
 	// Code symbols drifting up through the whole hero.
 	const symbols = ['{ }', '</>', '=>', '( )', '[ ]', ';', '&&', '++', '!==', '::', '#', 'fn', '<T>', '/*'];
 	const symbolTextures = symbols.map(symbolTexture);
-	const tints = [neon.teal, neon.cyan, neon.violet, neon.pink];
+	const tints = [neon.orange, neon.peach, neon.rust, neon.amber];
 	const floaters = Array.from({ length: 42 }, (_, i) => {
 		const sprite = new Sprite(new SpriteMaterial({
 			map: symbolTextures[i % symbols.length], color: new Color(tints[i % tints.length]), transparent: true, opacity: 0.18 + Math.random() * 0.35,

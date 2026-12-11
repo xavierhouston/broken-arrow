@@ -1,5 +1,5 @@
 :root {
-	--nexora-accent: #1fa595;
+	--arrow-accent: #fc550e;
 	--muted: var(--vscode-descriptionForeground);
 	--border: var(--vscode-widget-border, var(--vscode-panel-border, rgba(128, 128, 128, 0.35)));
 	--ok: var(--vscode-testing-iconPassed, #3fb950);
@@ -127,13 +127,9 @@ button {
 	width: 24px;
 	height: 24px;
 	border-radius: 50%;
-	display: grid;
-	place-items: center;
-	font-size: 11px;
-	font-weight: 700;
-	color: #fff;
-	background: var(--nexora-accent);
+	overflow: hidden;
 }
+.account-line .avatar svg { display: block; width: 100%; height: 100%; }
 .account-names { min-width: 0; }
 .account-name, .account-names .small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .plan-line { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
@@ -142,8 +138,8 @@ button {
 	border-radius: 9px;
 	font-size: 11px;
 	font-weight: 600;
-	color: var(--nexora-accent);
-	border: 1px solid color-mix(in srgb, var(--nexora-accent) 60%, transparent);
+	color: var(--arrow-accent);
+	border: 1px solid color-mix(in srgb, var(--arrow-accent) 60%, transparent);
 }
 .pending { margin-top: 6px; color: var(--vscode-editorWarning-foreground, #cca700); }
 .links { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 8px; }
@@ -181,7 +177,7 @@ button {
 .tool:hover { background: var(--vscode-toolbar-hoverBackground); opacity: 1; }
 .tool.on { background: var(--vscode-toolbar-activeBackground, var(--vscode-toolbar-hoverBackground)); opacity: 1; }
 .active-count { margin-left: 8px; }
-.active-count.busy svg { color: var(--nexora-accent); }
+.active-count.busy svg { color: var(--arrow-accent); }
 
 .menu {
 	margin: 2px 0 6px;
@@ -274,7 +270,7 @@ button {
 
 .state-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--muted); }
 .state-open .state-dot { background: var(--muted); border-color: var(--muted); }
-.state-running .state-dot { background: var(--nexora-accent); border-color: var(--nexora-accent); animation: pulse 1.1s ease-in-out infinite; }
+.state-running .state-dot { background: var(--arrow-accent); border-color: var(--arrow-accent); animation: pulse 1.1s ease-in-out infinite; }
 
 @keyframes pulse { 50% { opacity: 0.3; } }
 

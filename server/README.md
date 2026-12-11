@@ -1,6 +1,6 @@
-# Nexora servers
+# Arrow servers
 
-Two servers: the **API server**, which users' VS Code connects to, and the **AI server**, which runs the model on the GPU. Users install only the Nexora extension. The agent's tools (reading and editing files, running commands) run in each user's VS Code, on their machine. The servers only answer model requests.
+Two servers: the **API server**, which users' VS Code connects to, and the **AI server**, which runs the model on the GPU. Users install only the Arrow extension. The agent's tools (reading and editing files, running commands) run in each user's VS Code, on their machine. The servers only answer model requests.
 
 | | Job | Runs |
 |---|---|---|
@@ -12,7 +12,7 @@ The AI server runs outside Docker so it gets the GPU and all of the machine's RA
 ## Development (this PC)
 
 ```
-VS Code + Nexora ──▶ API server (Docker, 127.0.0.1:8679) ──▶ AI server (native, 127.0.0.1:8680) ──▶ llama.cpp on the GPU
+VS Code + Arrow ──▶ API server (Docker, 127.0.0.1:8679) ──▶ AI server (native, 127.0.0.1:8680) ──▶ llama.cpp on the GPU
 ```
 
 ```
@@ -69,7 +69,7 @@ Installing packages (`npm install`/`npm ci`), the extension's end-to-end tests t
 ## Production (a shared server)
 
 ```
-users' VS Code + Nexora ──HTTPS──▶ reverse proxy ──▶ API server (Docker, :8679) ──▶ AI server (native, 127.0.0.1:8680, GPU)
+users' VS Code + Arrow ──HTTPS──▶ reverse proxy ──▶ API server (Docker, :8679) ──▶ AI server (native, 127.0.0.1:8680, GPU)
                                   └──────────────────────── one server machine ────────────────────────┘
 ```
 
@@ -142,21 +142,21 @@ Responses stream, so if you use nginx instead, turn off `proxy_buffering` for th
 
 **4. Users**
 
-Give each user the `nexora.vsix` file (build it with `npm run package` in `extension/`) and the server address (`https://nexora.example.com`). They install the extension, run **Nexora: Connect to Server**, and sign in: VS Code opens the browser, where they sign in or create an account and click **Authorize**. See [extension/README.md](../extension/README.md).
+Give each user the `nexora.vsix` file (build it with `npm run package` in `extension/`) and the server address (`https://nexora.example.com`). They install the extension, run **Arrow: Connect to Server**, and sign in: VS Code opens the browser, where they sign in or create an account and click **Authorize**. See [extension/README.md](../extension/README.md).
 
 ## Accounts, plans and the admin console
 
 - **Sign-in.** People create an account at `/register` (or an admin adds them) and sign in to VS Code through the browser. The server gives VS Code a token, which they can sign out from their account page.
 - **Plans.** Each plan limits the tokens the model generates per 5 hours and per week (empty: no limit). New users are on the default plan (Free). Requests over the limit get HTTP 429 with the time the window frees up.
-- **Subscriptions.** The server takes no payments. A user asks for a plan (account page, or **Nexora: Upgrade Plan** in VS Code), optionally for 1, 3, 6 or 12 months, and an admin approves it (the approve dialog starts on the period asked for, and can change it) or rejects it. The payment instructions customers see on their account page are a note the admin writes under **Admin → Settings**. When an approved plan ends, the user is back on the default plan.
+- **Subscriptions.** The server takes no payments. A user asks for a plan (account page, or **Arrow: Upgrade Plan** in VS Code), optionally for 1, 3, 6 or 12 months, and an admin approves it (the approve dialog starts on the period asked for, and can change it) or rejects it. The payment instructions customers see on their account page are a note the admin writes under **Admin → Settings**. When an approved plan ends, the user is back on the default plan.
 - **Admin console** (`/admin`): overview and usage, plan requests, users (plan, admin role, disable, reset password, sign out, delete), plans, the model server (CPU, RAM, GPU and speed, live; turn the AI server on and off; start, stop and restart its engine; the watchdog; models and logs), whether anyone can sign up, the payment instructions customers see, and an activity log.
 
 | Page | |
 |---|---|
-| `/` | Public landing page: what Nexora is, and the plans on offer |
+| `/` | Public landing page: what Arrow is, and the plans on offer |
 | `/login`, `/register` | Sign in, create an account, authorize VS Code |
 | `/account` | Customer portal, in tabs: Overview (plan and usage), Plans & billing, Get started (download the extension and connect VS Code), Devices, Profile & security. `/account?plan=<id>` opens the request for that plan, as the landing page's plan buttons do |
-| `/download/nexora.vsix` | The Nexora extension, when the server has it (see below) |
+| `/download/nexora.vsix` | The Arrow extension, when the server has it (see below) |
 | `/admin` | Admin console (admins only) |
 
 **Extension download.** The account page's Get started tab offers the extension when the server has the file: `NEXORA_EXTENSION_FILE`, or `nexora.vsix` in the data folder by default. In Docker, copy it into the data volume, where it survives rebuilds:
@@ -165,7 +165,7 @@ Give each user the `nexora.vsix` file (build it with `npm run package` in `exten
 docker compose cp ../extension/nexora.vsix api-server:/data/nexora.vsix
 ```
 
-**Extension updates.** The server reads the version inside `nexora.vsix` and reports it at `GET /api/extension`. Installed extensions check it every half hour (and when a window comes to the front), and when it is newer than theirs they ask to update, also while a conversation is running: the update installs in the background and the user chooses to reload now or when Nexora finishes. To release one, raise `version` in `extension/package.json`, run `npm run package`, and replace the server's `nexora.vsix` as above; no restart needed. Users can check themselves with **Nexora: Check for Updates…**, or turn the checks off with `nexora.updates.autoCheck`.
+**Extension updates.** The server reads the version inside `nexora.vsix` and reports it at `GET /api/extension`. Installed extensions check it every half hour (and when a window comes to the front), and when it is newer than theirs they ask to update, also while a conversation is running: the update installs in the background and the user chooses to reload now or when Arrow finishes. To release one, raise `version` in `extension/package.json`, run `npm run package`, and replace the server's `nexora.vsix` as above; no restart needed. Users can check themselves with **Arrow: Check for Updates…**, or turn the checks off with `nexora.updates.autoCheck`.
 
 From the command line, for when no admin can sign in (in `api-server/`; in Docker: `docker compose exec api-server node src/server/cli.ts …`; `start-api-server.cmd make-admin <email>` works too):
 

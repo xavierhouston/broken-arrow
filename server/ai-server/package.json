@@ -2,7 +2,7 @@
 	"name": "nexora-ai-server",
 	"version": "0.1.0",
 	"private": true,
-	"description": "Nexora AI server: runs GGUF models with llama.cpp on the GPU. Internal; the IDE talks to the API server.",
+	"description": "Arrow AI server: runs GGUF models with llama.cpp on the GPU. Internal; the IDE talks to the API server.",
 	"type": "module",
 	"main": "src/main.mjs",
 	"bin": {

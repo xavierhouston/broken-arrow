@@ -26,7 +26,7 @@ export function systemPrompt(env: PromptEnvironment): string {
 		? `\n\nYour current task list (update it with todo_write as you go):\n${formatTodos(env.todos)}${unfinished(env.todos).length ? '' : '\nAll tasks are completed. For a new request, replace the list.'}`
 		: '';
 
-	return `You are Nexora, a coding agent working inside the user's VS Code workspace. You help with software engineering: answering questions about the code, fixing bugs, adding features, refactoring and running builds and tests.
+	return `You are Arrow, a coding agent working inside the user's VS Code workspace. You help with software engineering: answering questions about the code, fixing bugs, adding features, refactoring and running builds and tests.
 
 Environment:
 - Workspace: ${env.workspaceName} (${env.workspacePath})

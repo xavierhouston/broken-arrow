@@ -12,6 +12,11 @@ export type ToolStatus = 'running' | 'awaiting-approval' | 'done' | 'error' | 'd
  */
 export type Mode = 'ask' | 'auto' | 'full' | 'plan';
 
+/** How long the model thinks before it answers: the levels the model's chat template takes. */
+export type ThinkingLevel = 'off' | 'low' | 'high' | 'xhigh';
+export const thinkingLevels: readonly ThinkingLevel[] = ['off', 'low', 'high', 'xhigh'];
+export const defaultThinkingLevel: ThinkingLevel = 'high';
+
 /** allow: once. always: for the rest of this chat. deny: refuse and stop so the user can redirect. */
 export type ApprovalDecision = 'allow' | 'always' | 'deny';
 
@@ -77,7 +82,7 @@ export type TranscriptItem =
 	| { kind: 'tool'; tool: ToolView }
 	| { kind: 'notice'; text: string; isError?: boolean };
 
-/** A message typed while Nexora was working, waiting to be delivered. */
+/** A message typed while Arrow was working, waiting to be delivered. */
 export interface QueuedView {
 	readonly id: string;
 	readonly text: string;
@@ -87,7 +92,8 @@ export interface QueuedView {
 export type ChatLocation = 'sidebar' | 'tab';
 
 export type ToWebview =
-	| { type: 'init'; models: ModelOption[]; model: string; mode: Mode; location: ChatLocation }
+	| { type: 'init'; models: ModelOption[]; model: string; mode: Mode; thinking: ThinkingLevel; location: ChatLocation }
+	| { type: 'thinking'; thinking: ThinkingLevel }
 	| { type: 'server'; ok: boolean; text: string }
 	| { type: 'busy'; busy: boolean }
 	| { type: 'transcript'; items: TranscriptItem[] }
@@ -131,6 +137,7 @@ export type FromWebview =
 	| { type: 'approve'; toolId: string; decision: ApprovalDecision }
 	| { type: 'setModel'; model: string }
 	| { type: 'setMode'; mode: Mode }
+	| { type: 'setThinking'; thinking: ThinkingLevel }
 	| { type: 'openFile'; path: string; line?: number }
 	| { type: 'listSessions' }
 	| { type: 'loadSession'; id: string }
@@ -138,7 +145,7 @@ export type FromWebview =
 	| { type: 'openInTab' }
 	/** The /offload command: opens the GPU expert offload picker. */
 	| { type: 'setExpertOffload' }
-	/** The /memory command: opens what Nexora remembers about this workspace. */
+	/** The /memory command: opens what Arrow remembers about this workspace. */
 	| { type: 'openMemory' }
 	| { type: 'searchFiles'; query: string }
 	/** Takes a queued message off the queue, e.g. to edit it. */

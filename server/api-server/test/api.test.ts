@@ -1,5 +1,5 @@
 /*---------------------------------------------------------------------------------------------
- *  Copyright (c) Nexora. All rights reserved.
+ *  Copyright (c) Arrow. All rights reserved.
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
@@ -11,6 +11,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { after, before, describe, it } from 'node:test';
+import { webChatBody } from '../src/server/api.ts';
 import { isAllowedRedirect } from '../src/server/auth.ts';
 import { seedDefaultAdmin, startupProblem } from '../src/server/config.ts';
 import { importSqlite } from '../src/server/import-sqlite.ts';
@@ -33,7 +34,7 @@ function fakeAiServer(): { server: Server; received: Received[] } {
 			} else if (/^\/nexora\/(start|stop|restart|watchdog|offload)$/.test(req.url!)) {
 				res.writeHead(req.url === '/nexora/watchdog' && body.includes('"bad"') ? 400 : 200, { 'content-type': 'application/json' }).end(JSON.stringify({ ok: true, got: body }));
 			} else if (req.url === '/v1/models') {
-				res.writeHead(200, { 'content-type': 'application/json' }).end('{"object":"list","data":[{"id":"m"}]}');
+				res.writeHead(200, { 'content-type': 'application/json' }).end('{"object":"list","data":[{"id":"m","nexora":{"file":"C:/models/m.gguf","default":true,"loaded":true}},{"id":"other","nexora":{"file":"C:/models/other.gguf","default":false,"loaded":false}}]}');
 			} else if (req.url === '/v1/chat/completions') {
 				res.writeHead(200, { 'content-type': 'text/event-stream' });
 				res.write('data: {"choices":[{"delta":{"content":"he"}}]}\n\n');
@@ -99,7 +100,7 @@ describe('API server', () => {
 
 	it('lists models from the AI server', async () => {
 		const res = await fetch(`${openUrl}/v1/models`);
-		assert.deepEqual((await res.json()).data, [{ id: 'm' }]);
+		assert.deepEqual((await res.json()).data.map((m: { id: string }) => m.id), ['m', 'other']);
 	});
 
 	it('rejects malformed JSON without calling the AI server', async () => {
@@ -279,6 +280,32 @@ describe('accounts', () => {
 		assert.match((await limited.json()).error.message, /5-hour limit/);
 		assert.ok(Number(limited.headers.get('retry-after')) > 0);
 		await admin('/api/admin/plans', { method: 'POST', body: { id: 'free', name: 'Free', fiveHourTokens: 50_000, weeklyTokens: 300_000, isDefault: true } });
+	});
+
+	it('lets a signed-in browser chat on the web, counted against the plan', async () => {
+		assert.equal((await browser(base)('/api/chat', { method: 'POST', body: { messages: [{ role: 'user', content: 'hi' }] } })).status, 401);
+		const bob = browser(base);
+		await bob('/auth/login', { method: 'POST', body: { email: 'bob@example.com', password: 'correct horse' } });
+		const before = (await bob('/api/me')).data.usage.weekly.requests;
+
+		assert.equal((await browser(base)('/api/chat/models')).status, 401);
+		assert.deepEqual((await bob('/api/chat/models')).data, { models: [{ id: 'm', default: true, loaded: true }, { id: 'other', default: false, loaded: false }] },
+			'the picker gets ids and states, not where the model files are');
+
+		const res = await bob('/api/chat', { method: 'POST', body: { model: 'other', messages: [{ role: 'user', content: 'hi' }] } });
+		assert.equal(res.status, 200);
+		assert.match(res.data, /"content":"he"/);
+		const sent = JSON.parse(ai.received.at(-1)!.body);
+		assert.equal(sent.stream, true);
+		assert.equal(sent.model, 'other', 'the browser picks the model, as the editor can');
+		assert.equal(sent.messages[0].role, 'system');
+		assert.deepEqual(sent.messages.slice(1), [{ role: 'user', content: 'hi' }]);
+		await new Promise(resolve => setTimeout(resolve, 20));
+		assert.equal((await bob('/api/me')).data.usage.weekly.requests, before + 1);
+
+		assert.equal((await bob('/api/chat', { method: 'POST', body: { messages: [] } })).status, 400);
+		assert.equal((await bob('/api/chat', { method: 'POST', body: { messages: [{ role: 'system', content: 'x' }] } })).status, 400);
+		assert.equal((await bob('/api/chat', { method: 'POST', body: { messages: [{ role: 'user', content: 'hi' }] }, origin: 'https://evil.example' })).status, 403);
 	});
 
 	it('counts the tokens streamed before the client stops reading', async () => {
@@ -725,5 +752,31 @@ describe('default admin', () => {
 		assert.match(await seedDefaultAdmin(prod, { NEXORA_PRODUCTION: '1', NEXORA_DEFAULT_ADMIN_PASSWORD: 'a long chosen secret' }) ?? '', /created: root$/);
 		await off.close();
 		await prod.close();
+	});
+});
+
+describe('webChatBody thinking level', () => {
+	const messages = [{ role: 'user', content: 'hi' }];
+
+	it('passes a chosen level on to the AI server', () => {
+		assert.equal(JSON.parse(webChatBody({ messages, reasoning_effort: 'low' })).reasoning_effort, 'low');
+	});
+
+	it('leaves the level out when none is chosen, so the model uses its default', () => {
+		assert.equal('reasoning_effort' in JSON.parse(webChatBody({ messages })), false);
+	});
+
+	it('refuses an unknown level', () => {
+		assert.throws(() => webChatBody({ messages, reasoning_effort: 'turbo' }), (err: { status?: number }) => err.status === 400);
+	});
+
+	it('passes a chosen model on, and leaves it out for the default', () => {
+		assert.equal(JSON.parse(webChatBody({ messages, model: 'qwen4-35b-a3b-q4_k_m' })).model, 'qwen4-35b-a3b-q4_k_m');
+		assert.equal('model' in JSON.parse(webChatBody({ messages })), false);
+	});
+
+	it('refuses a model that is not a model id', () => {
+		assert.throws(() => webChatBody({ messages, model: 42 }), (err: { status?: number }) => err.status === 400);
+		assert.throws(() => webChatBody({ messages, model: 'a b\nc' }), (err: { status?: number }) => err.status === 400);
 	});
 });

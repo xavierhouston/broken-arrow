@@ -1,6 +1,6 @@
 /**
- * Keeps the extension up to date with the one the Nexora server offers. When the dev team puts a newer nexora.vsix on
- * the server, every open VS Code window asks to update, also while Nexora is working in a conversation: the update
+ * Keeps the extension up to date with the one the Arrow server offers. When the dev team puts a newer nexora.vsix on
+ * the server, every open VS Code window asks to update, also while Arrow is working in a conversation: the update
  * downloads and installs beside the running work, and only the reload that starts the new version stops it. Then the
  * conversation is saved as interrupted and offered for continuing, as after any restart.
  */
@@ -52,8 +52,8 @@ export class Updater implements vscode.Disposable {
 	private busyUpdating = false;
 
 	/**
-	 * @param serverUrl the Nexora server's address.
-	 * @param busyCount how many conversations Nexora is working in right now.
+	 * @param serverUrl the Arrow server's address.
+	 * @param busyCount how many conversations Arrow is working in right now.
 	 */
 	constructor(context: vscode.ExtensionContext, serverUrl: () => string, busyCount: () => number) {
 		this.context = context;
@@ -95,7 +95,7 @@ export class Updater implements vscode.Disposable {
 		}
 		if (this.busyUpdating) {
 			if (manual) {
-				void vscode.window.showInformationMessage('A Nexora update is already under way.');
+				void vscode.window.showInformationMessage('An Arrow update is already under way.');
 			}
 			return;
 		}
@@ -105,20 +105,20 @@ export class Updater implements vscode.Disposable {
 			offered = await this.fetchOffered();
 		} catch (err) {
 			if (manual) {
-				void vscode.window.showWarningMessage(`Could not check for Nexora updates: ${(err as Error).message}`);
+				void vscode.window.showWarningMessage(`Could not check for Arrow updates: ${(err as Error).message}`);
 			}
 			return;
 		}
 		const latest = offered?.version;
 		if (!offered || !latest || (offered.id && offered.id !== this.context.extension.id.toLowerCase())) {
 			if (manual) {
-				void vscode.window.showInformationMessage(`The Nexora server does not offer the extension for download. You have version ${this.currentVersion}.`);
+				void vscode.window.showInformationMessage(`The Arrow server does not offer the extension for download. You have version ${this.currentVersion}.`);
 			}
 			return;
 		}
 		if (!isNewer(latest, this.currentVersion)) {
 			if (manual) {
-				void vscode.window.showInformationMessage(`Nexora is up to date (version ${this.currentVersion}).`);
+				void vscode.window.showInformationMessage(`Arrow is up to date (version ${this.currentVersion}).`);
 			}
 			return;
 		}
@@ -146,7 +146,7 @@ export class Updater implements vscode.Disposable {
 		try {
 			response = await fetch(`${base}/api/extension`, { signal: AbortSignal.timeout(10_000) });
 		} catch {
-			throw new Error(`cannot reach the Nexora server at ${base}`);
+			throw new Error(`cannot reach the Arrow server at ${base}`);
 		}
 		if (response.status === 404) {
 			// A server from before updates were offered.
@@ -169,10 +169,10 @@ export class Updater implements vscode.Disposable {
 		}
 		const busy = this.busyCount();
 		const working = busy > 0
-			? `Nexora is working in ${plural(busy, 'conversation')} right now. It keeps working while the update downloads and installs; you choose when to reload.`
+			? `Arrow is working in ${plural(busy, 'conversation')} right now. It keeps working while the update downloads and installs; you choose when to reload.`
 			: 'It downloads and installs in the background; then a reload of the window starts it.';
 		const choice = await vscode.window.showInformationMessage(
-			`A new version of Nexora is available: ${latest}`,
+			`A new version of Arrow is available: ${latest}`,
 			{ modal: true, detail: `You have version ${this.currentVersion}. ${working}` },
 			'Update Now',
 			'Later',
@@ -195,7 +195,7 @@ export class Updater implements vscode.Disposable {
 		const folder = vscode.Uri.file(tmpdir());
 		const file = vscode.Uri.file(join(tmpdir(), `nexora-${version}-${Date.now()}.vsix`));
 		try {
-			await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `Updating Nexora to ${version}`, cancellable: true }, async (progress, token) => {
+			await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `Updating Arrow to ${version}`, cancellable: true }, async (progress, token) => {
 				progress.report({ message: 'Downloading…' });
 				const controller = new AbortController();
 				const cancel = token.onCancellationRequested(() => controller.abort());
@@ -224,7 +224,7 @@ export class Updater implements vscode.Disposable {
 			if (err instanceof vscode.CancellationError) {
 				return false;
 			}
-			const choice = await vscode.window.showErrorMessage(`Could not update Nexora: ${describeError(err)}`, 'Try Again');
+			const choice = await vscode.window.showErrorMessage(`Could not update Arrow: ${describeError(err)}`, 'Try Again');
 			return choice === 'Try Again' ? this.install(offered, version) : false;
 		} finally {
 			void vscode.workspace.fs.delete(file).then(undefined, () => undefined);
@@ -234,20 +234,20 @@ export class Updater implements vscode.Disposable {
 	}
 
 	/**
-	 * Offers the reload that starts the installed version. When Nexora is working, offers to wait for it to finish.
+	 * Offers the reload that starts the installed version. When Arrow is working, offers to wait for it to finish.
 	 * `fromOtherWindow`: another window installed it; `Later` then snoozes like the update dialog.
 	 */
 	private async offerReload(installed: string, latest: string, fromOtherWindow: boolean): Promise<void> {
 		const busy = this.busyCount();
-		const how = fromOtherWindow ? `Nexora ${installed} was installed from another window.` : `Nexora ${installed} is installed.`;
+		const how = fromOtherWindow ? `Arrow ${installed} was installed from another window.` : `Arrow ${installed} is installed.`;
 		const detail = busy > 0
-			? `Nexora is still working in ${plural(busy, 'conversation')}. Reloading now stops it: the conversation is saved and you can continue it after the reload. Or let this window reload by itself when Nexora finishes.`
+			? `Arrow is still working in ${plural(busy, 'conversation')}. Reloading now stops it: the conversation is saved and you can continue it after the reload. Or let this window reload by itself when Arrow finishes.`
 			: 'Open chats come back after the reload.';
-		const actions = busy > 0 ? ['Reload When Nexora Finishes', 'Reload Now'] : ['Reload Now', 'Later'];
+		const actions = busy > 0 ? ['Reload When Arrow Finishes', 'Reload Now'] : ['Reload Now', 'Later'];
 		const choice = await vscode.window.showInformationMessage(`${how} Reload the window to start using it.`, { modal: true, detail }, ...actions);
 		if (choice === 'Reload Now') {
 			await vscode.commands.executeCommand('workbench.action.reloadWindow');
-		} else if (choice === 'Reload When Nexora Finishes') {
+		} else if (choice === 'Reload When Arrow Finishes') {
 			this.reloadWhenIdle(installed);
 		} else {
 			await this.snooze(latest);
@@ -256,7 +256,7 @@ export class Updater implements vscode.Disposable {
 
 	private reloadWhenIdle(version: string): void {
 		clearInterval(this.waitTimer);
-		void vscode.window.setStatusBarMessage(`$(sync) Nexora reloads to start version ${version} when it finishes`, 10_000);
+		void vscode.window.setStatusBarMessage(`$(sync) Arrow reloads to start version ${version} when it finishes`, 10_000);
 		this.waitTimer = setInterval(() => {
 			if (this.busyCount() === 0) {
 				clearInterval(this.waitTimer);

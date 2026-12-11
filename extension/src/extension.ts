@@ -26,12 +26,12 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
 
 	const status = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 100);
 	status.command = 'nexora.focus';
-	status.text = '$(arrow-up-right) Nexora';
-	status.tooltip = 'Open Nexora chat';
+	status.text = '$(arrow-up-right) Arrow';
+	status.tooltip = 'Open Arrow chat';
 	status.show();
 	services.onDidChangeStatus(({ ok, text, needsConnect, needsSignIn }) => {
-		status.text = ok ? '$(arrow-up-right) Nexora' : needsSignIn ? '$(account) Nexora: Sign in' : '$(warning) Nexora';
-		status.tooltip = needsConnect ? `Nexora: ${text}. Click to connect to a server.` : needsSignIn ? `Nexora: ${text}. Click to sign in.` : `Nexora: ${text}`;
+		status.text = ok ? '$(arrow-up-right) Arrow' : needsSignIn ? '$(account) Arrow: Sign in' : '$(warning) Arrow';
+		status.tooltip = needsConnect ? `Arrow: ${text}. Click to connect to a server.` : needsSignIn ? `Arrow: ${text}. Click to sign in.` : `Arrow: ${text}`;
 		status.command = needsConnect ? 'nexora.connect' : needsSignIn ? 'nexora.signIn' : 'nexora.focus';
 	});
 	const openPage = (page: string) => vscode.env.openExternal(vscode.Uri.parse(`${credentials.url}/${page}`));
@@ -88,7 +88,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
 		sessionCommand('nexora.session.ungroup', id => services.updateSession(id, { group: undefined })),
 		vscode.commands.registerCommand('nexora.showServerStatus', async () => {
 			const health = await client.health();
-			const message = health.ok ? `Nexora server is up. Model: ${health.model ?? 'none'} (${health.engine}).` : `Nexora server is not reachable (${health.engine}). Start the AI server and the API server.`;
+			const message = health.ok ? `Arrow server is up. Model: ${health.model ?? 'none'} (${health.engine}).` : `Arrow server is not reachable (${health.engine}). Start the AI server and the API server.`;
 			void (health.ok ? vscode.window.showInformationMessage(message) : vscode.window.showWarningMessage(message));
 		}),
 	);
@@ -96,7 +96,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
 	updater.start();
 }
 
-/** After VS Code, Windows or the computer went down while Nexora was working, offers to carry on. */
+/** After VS Code, Windows or the computer went down while Arrow was working, offers to carry on. */
 function offerResume(services: NexoraServices, chats: Chats): void {
 	const interrupted = services.sessions().filter(s => services.store.interrupted.has(s.id));
 	if (interrupted.length === 0) {
@@ -104,7 +104,7 @@ function offerResume(services: NexoraServices, chats: Chats): void {
 	}
 	const latest = interrupted[0];
 	const more = interrupted.length > 1 ? ` and ${interrupted.length - 1} other conversation${interrupted.length > 2 ? 's' : ''}` : '';
-	void vscode.window.showInformationMessage(`Nexora was working on "${latest.title}"${more} when VS Code closed or reloaded. The conversation is saved.`, 'Continue', 'Open').then(choice => {
+	void vscode.window.showInformationMessage(`Arrow was working on "${latest.title}"${more} when VS Code closed or reloaded. The conversation is saved.`, 'Continue', 'Open').then(choice => {
 		if (choice === 'Continue') {
 			chats.resumeSession(latest.id);
 		} else if (choice === 'Open') {

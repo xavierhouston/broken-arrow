@@ -1,5 +1,5 @@
 /*---------------------------------------------------------------------------------------------
- *  Copyright (c) Nexora. All rights reserved.
+ *  Copyright (c) Arrow. All rights reserved.
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
@@ -85,7 +85,7 @@ describe('Next.js server', { skip: built ? false : 'not built: run npm run build
 	});
 
 	it('serves the pages with a strict content security policy and a new nonce each time', async () => {
-		for (const path of ['/', '/login', '/register', '/account', '/admin']) {
+		for (const path of ['/', '/login', '/register', '/account', '/admin', '/chat']) {
 			const res = await fetch(`${base}${path}`, { redirect: 'manual' });
 			assert.equal(res.status, 200, path);
 			assert.match(res.headers.get('content-type')!, /text\/html/);

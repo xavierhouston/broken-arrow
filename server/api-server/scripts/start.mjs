@@ -1,4 +1,4 @@
-// Starts the built Nexora API server (the Next.js standalone server in .next/standalone) on NEXORA_API_HOST and
+// Starts the built Arrow API server (the Next.js standalone server in .next/standalone) on NEXORA_API_HOST and
 // NEXORA_API_PORT, 127.0.0.1:8679 by default. Needs only Node: no npm install, no network.
 // Build it first with `npm run build`.
 
@@ -20,7 +20,7 @@ if (['create-user', 'make-admin', 'set-password', 'import-sqlite'].includes(proc
 
 const server = join(root, '.next', 'standalone', 'server.js');
 if (!existsSync(server)) {
-	console.error('The Nexora API server is not built. Run "npm install" and "npm run build" in server/api-server once.');
+	console.error('The Arrow API server is not built. Run "npm install" and "npm run build" in server/api-server once.');
 	process.exit(1);
 }
 
